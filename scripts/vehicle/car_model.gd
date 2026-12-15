@@ -66,6 +66,14 @@ static func build(car: Node3D, visual: Node3D, body_color: Color, style: int) ->
 	roof.material_override = paint
 	visual.add_child(roof)
 
+	# Blinkry: jeden materiál na stranu (přední, zadní, boční i kontrolka).
+	var turn_mats := {}
+	for side in ["left", "right"]:
+		var tm := MeshKit.unique_mat(Color("ffa22e"), 0.0)
+		tm.albedo_color = Color("c98a3a")
+		turn_mats[side] = tm
+	out.turn_mats = turn_mats
+
 	# Sloupky (A, B, C) – tenké nosníky podél hran skel.
 	for s in [1.0, -1.0]:
 		_beam(visual, Vector3(0.8 * s, 0.98, 0.8), Vector3(0.66 * s, 1.55, 0.06), 0.05, paint)
@@ -83,6 +91,9 @@ static func build(car: Node3D, visual: Node3D, body_color: Color, style: int) ->
 		MeshKit.box(visual, Vector3(0.06, 0.03, 0.03), Vector3(0.88 * s, 1.03, 0.66), Color.BLACK, paint)
 		var mirror := MeshKit.box(visual, Vector3(0.16, 0.11, 0.06), Vector3(0.97 * s, 1.07, 0.64), Color.BLACK, paint)
 		MeshKit.box(mirror, Vector3(0.13, 0.08, 0.01), Vector3(0, 0, -0.031), Color("9fb4c4"), _mat(Color("9fb4c4"), 0.1))
+		# Boční blinkr na blatníku.
+		MeshKit.box(visual, Vector3(0.02, 0.04, 0.09), Vector3(0.87 * s, 0.82, 1.45), Color.ORANGE,
+				turn_mats["left" if s > 0.0 else "right"])
 		# Lišta pod okny.
 		MeshKit.box(visual, Vector3(0.015, 0.02, 2.4), Vector3(0.83 * s, 0.99, -0.45), CHROME, chrome)
 
@@ -116,8 +127,9 @@ static func build(car: Node3D, visual: Node3D, body_color: Color, style: int) ->
 		visual.add_child(ring)
 		var lamp := MeshKit.sphere(visual, 0.115, Vector3(x, 0.8, 1.95), Color.WHITE, head_mat)
 		lamp.scale = Vector3(1, 1, 0.45)
-		# Blinkr pod světlem (jen ozdoba).
-		MeshKit.box(visual, Vector3(0.14, 0.05, 0.03), Vector3(x * 1.05, 0.64, 2.0), Color("f2a33a"), _mat(Color("f2a33a"), 0.4))
+		# Blinkr pod světlem (levý = +X).
+		var side := "left" if x > 0.0 else "right"
+		MeshKit.box(visual, Vector3(0.14, 0.05, 0.03), Vector3(x * 1.05, 0.64, 2.0), Color("f2a33a"), turn_mats[side])
 
 	# Zadní světla: obrysová + brzdová (jeden materiál, mění se jas) a couvací.
 	var tail_mat := MeshKit.unique_mat(Color("e8322f"), 0.15)
@@ -127,6 +139,8 @@ static func build(car: Node3D, visual: Node3D, body_color: Color, style: int) ->
 	for x in [-0.66, 0.66]:
 		MeshKit.box(visual, Vector3(0.26, 0.16, 0.05), Vector3(x, 0.86, rear_end + 0.005), Color.RED, tail_mat)
 		MeshKit.box(visual, Vector3(0.26, 0.06, 0.05), Vector3(x, 0.74, rear_end + 0.01), Color.WHITE, reverse_mat)
+		MeshKit.box(visual, Vector3(0.1, 0.16, 0.05), Vector3(x * 1.2, 0.86, rear_end + 0.04), Color.ORANGE,
+				turn_mats["left" if x > 0.0 else "right"])
 	var brake_light := OmniLight3D.new()
 	brake_light.position = Vector3(0, 0.85, rear_end - 0.4)
 	brake_light.light_color = Color("ff3a2a")
@@ -145,10 +159,52 @@ static func build(car: Node3D, visual: Node3D, body_color: Color, style: int) ->
 	out.low_beams = low
 	out.high_beams = high
 
+	_build_wipers(visual, out)
 	out.cabin_back = -1.5 if style == Style.HATCH else -1.82
 	_build_interior(car, visual, out)
 	_build_wheels(car)
 	return out
+
+
+# --- Stěrače a kapky na skle --------------------------------------------------
+
+## Čelní sklo jde od (y 0.99, z 0.8) nahoru dozadu k (y 1.56, z 0.06).
+const GLASS_BOTTOM := Vector3(0, 1.0, 0.79)
+const GLASS_TOP := Vector3(0, 1.555, 0.07)
+
+static func _build_wipers(visual: Node3D, out: Dictionary) -> void:
+	var up := (GLASS_TOP - GLASS_BOTTOM).normalized()
+	var normal := Vector3.RIGHT.cross(up).normalized()  # míří ven a dopředu
+	var glass_basis := Basis(Vector3.RIGHT, up, normal)
+	var arm_mat := _mat(Color("1d1d22"), 0.6)
+	var wipers: Array[Node3D] = []
+	# Dva stěrače, parkují vodorovně dole a míří ke spolujezdci (-X).
+	for px in [0.62, 0.02]:
+		var pivot := Node3D.new()
+		pivot.transform = Transform3D(glass_basis, GLASS_BOTTOM + Vector3(px, 0, 0) + normal * 0.03 + up * 0.03)
+		visual.add_child(pivot)
+		var arm := Node3D.new()
+		pivot.add_child(arm)
+		MeshKit.box(arm, Vector3(0.48, 0.016, 0.012), Vector3(-0.24, 0, 0), Color.BLACK, arm_mat)
+		MeshKit.box(arm, Vector3(0.5, 0.01, 0.02), Vector3(-0.27, 0.0, 0.01), Color.BLACK, arm_mat)
+		MeshKit.cylinder(pivot, 0.02, 0.03, Vector3.ZERO, Color.BLACK, -1.0, 8, arm_mat).rotation.x = PI / 2.0
+		wipers.append(arm)
+	out.wipers = wipers
+
+	# Kapky deště: průhledný čtverec těsně pod sklem, kreslí je shader.
+	var quad := QuadMesh.new()
+	var length := GLASS_BOTTOM.distance_to(GLASS_TOP)
+	quad.size = Vector2(1.5, length)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	var mid := (GLASS_BOTTOM + GLASS_TOP) * 0.5 - normal * 0.012
+	mi.transform = Transform3D(glass_basis, mid)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/windshield_rain.gdshader")
+	mi.material_override = sm
+	visual.add_child(mi)
+	out.drops_mat = sm
 
 
 # --- Interiér ---------------------------------------------------------------
@@ -224,6 +280,21 @@ static func _build_interior(car: Node3D, visual: Node3D, out: Dictionary) -> voi
 		lamps[key] = m
 		lx += 0.07
 	out.lamps = lamps
+	# Šipky blinkrů na štítu (zelené trojúhelníčky; svítí s blinkry).
+	for side in ["left", "right"]:
+		var sx := 0.56 if side == "left" else 0.2
+		var arrow := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.02, 0.016, 0.004)
+		arrow.mesh = pm
+		arrow.position = Vector3(sx, 1.075, 0.452)
+		# Hrot míří do strany (z pohledu řidiče: levá = +X).
+		arrow.rotation = Vector3(deg_to_rad(-12.0), 0, -PI / 2.0 if side == "left" else PI / 2.0)
+		var am := MeshKit.unique_mat(Color("5ae06c"), 0.0)
+		am.albedo_color = Color("1f3a24")
+		arrow.material_override = am
+		interior.add_child(arrow)
+		lamps["turn_" + side] = am
 
 	# Rádio uprostřed palubky s malým displejem.
 	MeshKit.box(interior, Vector3(0.26, 0.09, 0.03), Vector3(0, 0.9, 0.49), INTERIOR_DARK, idark)

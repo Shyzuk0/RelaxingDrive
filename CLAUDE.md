@@ -110,7 +110,9 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
 ## Auto (manuál, první osoba)
 - Řízení z kabiny (`CockpitCamera`), C přepne na kameru zvenku. Řidič sedí na +X.
 - Ovládání: W plyn, mezerník/S brzda, Shift spojka, X ruční brzda (přepínač),
-  LMB držet = ruka na páce (myš posouvá páku ve schématu H), L světla, V dálková.
+  LMB držet = ruka na páce (myš posouvá páku ve schématu H), L světla, V dálková,
+  1/3 blinkry (samy se vypnou po zatočení), 2 výstražná, G klakson, N stěrače (vyp/pomalu/rychle).
+- Kapky na skle: `shaders/windshield_rain.gdshader` (parametr `drops` podle `Weather.rain`), zvuky klaksonu a blinkru `car_sounds.gd`.
 - `gear_count` (5/6), `peak_torque`, `power_scale`, `body_style` jsou exporty na autě;
   v main.tscn jsou dvě auta (hatchback 5 st., kombi 6 st.).
 - Bez spojky to při řazení skřípe a nezařadí. Na moc nízký převod (nad 115 % omezovače) to nepustí.
