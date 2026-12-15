@@ -25,6 +25,12 @@ script = ExtResource("3_world")
 
 [node name="Car" parent="." instance=ExtResource("6_car")]
 
+[node name="Car2" parent="." instance=ExtResource("6_car")]
+gear_count = 6
+peak_torque = 135.0
+body_color = Color(0.86, 0.55, 0.38, 1)
+body_style = 1
+
 [node name="Player" parent="." instance=ExtResource("7_player")]
 
 [node name="Fireflies" type="GPUParticles3D" parent="."]
