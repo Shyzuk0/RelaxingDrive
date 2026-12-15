@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/interactables/lamp.tscn" id="3_lamp"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/bed.tscn" id="4_bed"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/old_radio.tscn" id="5_radio"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/gramophone.tscn" id="5_gramophone"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/coffee_mug.tscn" id="6_mug"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/telescope.tscn" id="7_telescope"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/lantern.tscn" id="8_lantern"]
@@ -23,6 +24,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0.78, -2.2)
 
 [node name="OldRadio" parent="." instance=ExtResource("5_radio")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 0.78, -2.2)
+
+[node name="Gramophone" parent="." instance=ExtResource("5_gramophone")]
+position = Vector3(-3.35, 0, -0.6)
+rotation = Vector3(0, 1.5708, 0)
 
 [node name="CoffeeMug" parent="." instance=ExtResource("6_mug")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 0.78, -1.75)
