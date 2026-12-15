@@ -37,7 +37,7 @@ const ROAD_Y := 0.08
 const ROAD_SINK := 0.35
 const HOUSE_DISTANCE_FROM_ROAD := 30.0
 ## Velikost kusu terénu v buňkách a kusu silnice ve vzorcích.
-const CHUNK_CELLS := 16
+const CHUNK_CELLS := 24  # 192 m – méně draw callů; víc by narazilo na limit 8 světel na objekt
 const ROAD_CHUNK_SAMPLES := 30
 const LAKE_RADIUS := 42.0
 ## Do jaké vzdálenosti od silnice se vzdálenost počítá přesně (m).
@@ -442,6 +442,8 @@ func _build_terrain() -> void:
 			mi.name = "Chunk_%d_%d" % [cx, cz]
 			mi.mesh = _terrain_chunk_mesh(cx, cz, mini(cx + CHUNK_CELLS, cells), mini(cz + CHUNK_CELLS, cells))
 			mi.material_override = m
+			# Terén stíny nevrhá (kopce jsou mimo dosah stínů a byl by to druhý průchod navíc).
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			parent.add_child(mi)
 
 
@@ -544,8 +546,12 @@ func _build_road_path(node_name: String, pts: PackedVector3Array, closed: bool) 
 		var skirts := _strip_mesh(pts, closed, lengths, [[-w - 2.4, -w - 1.2], [w + 1.2, w + 2.4]],
 				[skirt, -0.005], first, last)
 		_add_mesh(chunk, "Asphalt", asphalt, _road_mat("asphalt"))
-		_add_mesh(chunk, "Shoulders", shoulders, _road_mat("shoulder"))
-		_add_mesh(chunk, "Skirts", skirts, _road_mat("shoulder"))
+		# Krajnice a okraje mají stejný materiál → jeden mesh (o draw call míň na kus).
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.append_from(shoulders, 0, Transform3D.IDENTITY)
+		st.append_from(skirts, 0, Transform3D.IDENTITY)
+		_add_mesh(chunk, "Shoulders", st.commit(), _road_mat("shoulder"))
 		var faces := PackedVector3Array()
 		for m: ArrayMesh in [asphalt, shoulders, skirts]:
 			faces.append_array(m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])

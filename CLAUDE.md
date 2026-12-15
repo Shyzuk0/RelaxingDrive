@@ -88,6 +88,10 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   Na softwarovém GPU (llvmpipe) se sama nastaví LOW. Nové drahé efekty podle ní
   vypínej a reaguj na `Settings.changed`. Velké meshe děl na kusy (terén, silnice,
   stromy už jsou) – Compatibility má limit 8 světel na objekt.
+- **Stavby z MeshKit krabic** na konci slouč: `MeshMerge.merge(koren, pohyblive_uzly)`
+  (`scripts/util/mesh_merge.gd`) – jeden mesh na materiál. Uzly se skriptem a meshe
+  s potomky se neslučují. Proto sdílej materiály (MeshKit.mat, CarModel._mat jsou cache);
+  materiál měněný za běhu si zduplikuj (MeshKit.unique_mat).
 - Hromadné věci (stromy, tráva) = MultiMesh a buffer plněný najednou.
   Pozor: Packed pole (PackedFloat32Array…) se do funkcí předávají **kopií**.
 - Výšku terénu čti přes `world.height_at(x, z)` (rychlé, z mřížky).

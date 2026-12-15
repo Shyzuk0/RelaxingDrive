@@ -6,6 +6,7 @@ extends Node3D
 ## Dům samotný je v house.gd – tady se nic z něj nemění, jen se staví kolem.
 
 const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const MeshMerge := preload("res://scripts/util/mesh_merge.gd")
 const WeatherFx := preload("res://scripts/world/weather_fx.gd")
 const PARTICLE_SHADER := preload("res://shaders/weather_particle.gdshader")
 
@@ -21,6 +22,11 @@ func build(world: Node3D) -> void:
 	_build_homestead()
 	_build_windmill()
 	_build_field_fences()
+	# Statické tvary sloučit (lopatky mlýna se točí, ty ne).
+	var skip: Array[Node] = []
+	if _sails:
+		skip.append(_sails)
+	MeshMerge.merge(self, skip)
 
 
 func _process(delta: float) -> void:

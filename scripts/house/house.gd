@@ -4,6 +4,7 @@ extends Node3D
 ## Lokální +Z = přední strana se dveřmi.
 
 const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const MeshMerge := preload("res://scripts/util/mesh_merge.gd")
 
 @export var width := 8.0
 @export var length := 10.0
@@ -21,6 +22,8 @@ func _ready() -> void:
 	_build_shell()
 	_build_furniture()
 	_build_yard()
+	# Nábytek a dvorek z krabic sloučit (věci se skriptem – dveře, rádio… – zůstanou).
+	MeshMerge.merge(self)
 
 
 func _build_shell() -> void:

@@ -92,7 +92,10 @@ func _apply_quality() -> void:
 	var q: int = Settings.quality
 	_env.glow_enabled = q != Settings.Quality.LOW
 	_sun.shadow_enabled = q != Settings.Quality.LOW
-	_sun.directional_shadow_max_distance = 120.0 if q == Settings.Quality.HIGH else 70.0
+	_sun.directional_shadow_max_distance = 120.0 if q == Settings.Quality.HIGH else 60.0
+	# Střední kvalita: jeden stínový průchod místo dvou.
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS \
+			if q == Settings.Quality.HIGH else DirectionalLight3D.SHADOW_ORTHOGONAL
 
 
 func _process(delta: float) -> void:
