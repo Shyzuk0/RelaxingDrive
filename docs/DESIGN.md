@@ -73,21 +73,27 @@ Paletu ladíš na jednom místě: `scripts/world/day_night_cycle.gd` → `keyfra
 ## Rádio, kazety, gramofon
 | Stanice | Frekvence | Co hraje |
 |---|---|---|
-| Lesní Lo-fi | 88.1 | lo-fi hip hop, 7 skladeb |
-| Noční Klid | 92.4 | snový ambient, **vysílá jen od soumraku do svítání** |
-| Rádio Maják | 96.8 | **místní** – námořnické valčíky, chytí se u vody (biom lake/coast) |
-| Ranní Káva | 101.7 | bossa/jazz do kavárny |
-| Horské rádio Hřeben | 104.3 | **místní** – folk, čím výš, tím čistší signál |
+| Lesní Lo-fi | 88.1 | chillhop, 14 skladeb |
+| Čtyři roční doby | 90.2 | lo-fi o počasí a obdobích, **vybírá podle aktuálního období a počasí** |
+| Noční Klid | 92.4 | ambient lo-fi, **vysílá jen od soumraku do svítání** |
+| Dálnice FM | 94.6 | noční jízda, neon, lampy |
+| Rádio Maják | 96.8 | **místní** – valčíky a jazz od moře, chytí se u vody |
+| Retro Funk | 99.3 | pomalý funk a soul groove |
+| Ranní Káva | 101.7 | jazzhop do kavárny |
+| Horské rádio Hřeben | 104.3 | **místní** – folk a horský ambient, čím výš, tím čistší |
+| Zen vlna | 106.5 | asijské zen lo-fi |
+
+Hudba je skutečná lo-fi z kolekce Open Lo-Fi (CC0), viz `assets/CREDITS.md`.
+Moderátor má i dopravní servis, tipy, pozdravy posluchačů a pověsti kraje.
 
 - Stanice "vysílají pořád": přeladíš pryč a zpět a skladba mezitím běžela dál.
 - **Moderátor** mezi skladbami: hlášení hodin, počasí (u Majáku předpověď pro
   námořníky), roční období, denní doba, "to byla skladba…". Hlas je syntetický
   placeholder (espeak-ng + MBROLA) – nahraď vlastní nahrávkou se stejným názvem souboru.
-- **Kazety:** 8 kusů v "kazetových budkách" podél silnice. V autě **K** = další kazeta
+- **Kazety:** 12 kusů v "kazetových budkách" podél silnice. V autě **K** = další kazeta
   → … → vysunout (zpět rádio). Hrají dokola (auto-reverse), s šumem pásku.
-- **Gramofon** v domě (u police): 2 desky od začátku + všechny nalezené kazety.
+- **Gramofon** v domě (u police): 3 desky od začátku + všechny nalezené kazety.
 - **Ticho:** R vypne rádio – zůstane jen motor a příroda.
-- Veškerá hudba je vlastní tvorba vygenerovaná skriptem → CC0, viz `assets/CREDITS.md`.
 
 ## Zvuky prostředí
 - Podle biomu (`world.biome_at`): les (šumění listí, datel, potůček), louka a pole

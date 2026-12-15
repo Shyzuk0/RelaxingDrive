@@ -62,7 +62,8 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   `assets/radio/<stanice>/`, hlášky do `.../dj/` (názvy viz `tools/audio_gen/build_dj.py`).
 - **Zvuky:** hudba přes sběrnici `Music`, příroda `AmbienceOutside` (tlumí se filtrem
   v zavřeném autě / v domě, posílá do `Ambience`), ostatní `Effects`.
-  Zvuky jsou vygenerované, ne nahrané – přegenerovat jde skripty v `tools/audio_gen/`.
+  Hudba: Open Lo-Fi (CC0, `import_openlofi.py`), zvuky a místní stanice vygenerované
+  skripty v `tools/audio_gen/`. Licence vždy zapsat do `assets/CREDITS.md`.
 - **Kazeta ve světě:** `scenes/interactables/cassette.tscn` s `cassette_id` = název
   souboru v `assets/music/` bez `.ogg`. Sebrání vyšle `GameEvents.cassette_found`.
 - Placeholder grafika je stavěná v kódu přes `MeshKit`. Při výměně za model

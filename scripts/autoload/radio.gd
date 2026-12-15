@@ -33,6 +33,16 @@ const STATIC_SECONDS := 0.35
 const AUDIO_EXTENSIONS := ["ogg", "mp3", "wav"]
 const WEATHER_KEYS := ["clear", "fog", "rain", "storm", "snow", "after_rain"]
 const SEASON_KEYS := ["spring", "summer", "autumn", "winter"]
+## Slova v názvu souboru, podle kterých sezónní stanice vybírá skladby.
+const SEASON_WORDS := [
+	["spring", "blossom", "bloom", "petals", "garden"],
+	["summer", "hammock", "lemonade", "picnic", "palm"],
+	["autumn", "leaves", "amber"],
+	["winter", "snow", "fireplace"],
+]
+const WEATHER_WORDS := {"rain": ["rain", "puddles", "showers"], "fog": ["mist", "fog"]}
+## Kategorie "pro radost" – moderátor je občas zamíchá mezi běžné hlášky.
+const FUN_CATEGORIES := ["traffic", "tip", "greeting", "story"]
 ## Akordy pro stanici bez vlastních akordů (Am F C G).
 const DEFAULT_CHORDS := [
 	[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62],
@@ -382,6 +392,20 @@ func _next_track_path(st: RadioStation, b: Dictionary) -> String:
 			queue.append(queue.pop_front())
 		b["queue"] = queue
 		b["idx"] = 0
+	if st.seasonal:
+		# Přednost skladbám, které sedí k období/počasí (pokud nějaká zbývá ve frontě).
+		var words: Array = SEASON_WORDS[int(Weather.season)].duplicate()
+		var wkey: String = WEATHER_KEYS[int(Weather.state)]
+		if WEATHER_WORDS.has(wkey):
+			words.append_array(WEATHER_WORDS[wkey])
+		if randf() < 0.7:
+			for j in range(b["idx"], queue.size()):
+				var file := String(queue[j]).get_file()
+				if words.any(func(w: String) -> bool: return file.contains(w)):
+					var tmp = queue[b["idx"]]
+					queue[b["idx"]] = queue[j]
+					queue[j] = tmp
+					break
 	var p: String = queue[b["idx"]]
 	b["idx"] += 1
 	return p
@@ -452,8 +476,10 @@ func _pick_dj(st: RadioStation, b: Dictionary) -> String:
 			cats.append("time_" + _period())
 		elif r < 0.7:
 			cats.append("season_" + SEASON_KEYS[int(Weather.season)])
-		elif r < 0.85:
+		elif r < 0.78:
 			cats.append("weather_" + WEATHER_KEYS[weather])
+		else:
+			cats.append(FUN_CATEGORIES[randi() % FUN_CATEGORIES.size()])
 		cats.append("ident")
 	for c in cats:
 		if clips.has(c):
