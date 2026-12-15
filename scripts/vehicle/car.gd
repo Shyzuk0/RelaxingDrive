@@ -103,8 +103,8 @@ func _ready() -> void:
 	cockpit_camera = Camera3D.new()
 	cockpit_camera.name = "CockpitCamera"
 	cockpit_camera.fov = 72.0
-	cockpit_camera.near = 0.03
-	cockpit_camera.far = 900.0
+	cockpit_camera.near = 0.06
+	cockpit_camera.far = 1500.0
 	add_child(cockpit_camera)
 	_apply_cockpit_transform()
 	chase_camera.current = false
@@ -196,21 +196,36 @@ func _update_overlay_visibility() -> void:
 
 # --- Vstup -------------------------------------------------------------------
 
+## Myš pro páku se čte v _input (před GUI a ostatními uzly), ať ji nic
+## nesebere – řazení pak funguje stejně z kabiny i s kamerou zvenku.
+func _input(event: InputEvent) -> void:
+	if not driver or get_tree().paused:
+		return
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed:
+			if _grabbing:
+				_grabbing = false
+				_release_lever()
+		elif captured:
+			_grabbing = true
+	elif event is InputEventMouseMotion and _grabbing:
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			# Puštění tlačítka se někde ztratilo – pusť páku.
+			_grabbing = false
+			_release_lever()
+			return
+		move_lever(event.relative * lever_sensitivity)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not driver:
 		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if captured:
-			_grabbing = event.pressed
-			if not _grabbing:
-				_release_lever()
-	elif event is InputEventMouseMotion and captured:
-		if _grabbing:
-			move_lever(event.relative * lever_sensitivity)
-		else:
-			_look_yaw = clampf(_look_yaw - event.relative.x * Settings.mouse_sensitivity, -2.2, 2.2)
-			_look_pitch = clampf(_look_pitch - event.relative.y * Settings.mouse_sensitivity, -1.1, 0.75)
+	if event is InputEventMouseMotion and captured and not _grabbing:
+		_look_yaw = clampf(_look_yaw - event.relative.x * Settings.mouse_sensitivity, -2.2, 2.2)
+		_look_pitch = clampf(_look_pitch - event.relative.y * Settings.mouse_sensitivity, -1.1, 0.75)
 	elif event.is_action_pressed("exit_vehicle"):
 		_exit_car()
 	elif event.is_action_pressed("radio_next") and _focus:
@@ -260,11 +275,13 @@ func move_lever(d: Vector2) -> void:
 					and drivetrain.gear != g:
 				ny = signf(ny) * GRIND_LIMIT
 				_on_grind()
-			if absf(ny) >= 0.9:
-				if drivetrain.gear != g and not drivetrain.try_shift(g):
-					ny = signf(ny) * GRIND_LIMIT
-				else:
+			# Zařadí se až na konci dráhy. Už zařazený převod páku nedrží
+			# "přicvaknutou" – i pomalým tahem myši jde vždycky vyřadit.
+			if absf(ny) >= 0.9 and drivetrain.gear != g:
+				if drivetrain.try_shift(g):
 					ny = signf(ny)
+				else:
+					ny = signf(ny) * GRIND_LIMIT
 	k.y = ny
 	if absf(k.y) < 0.6 and drivetrain.gear != 0:
 		drivetrain.try_shift(0)
@@ -382,9 +399,8 @@ func _process(delta: float) -> void:
 
 
 func _apply_cockpit_transform() -> void:
-	var pitch := _look_pitch - (0.18 if _grabbing else 0.0)
-	var yaw := _look_yaw - (0.25 if _grabbing else 0.0)
-	var basis := Basis(Vector3.UP, PI + yaw) * Basis(Vector3.RIGHT, pitch)
+	# Kamera se při držení páky nehýbe – myš ovládá jen páku.
+	var basis := Basis(Vector3.UP, PI + _look_yaw) * Basis(Vector3.RIGHT, _look_pitch)
 	cockpit_camera.transform = Transform3D(basis, CarModel.DRIVER_EYE + _sway)
 
 
