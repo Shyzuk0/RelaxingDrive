@@ -29,6 +29,7 @@ scripts/
   interactables/ konkrétní věci (lampa, postel, rádio, kafe, dveře, dalekohled)
   ui/          HUD, pause_menu.gd (Esc)
   util/        MeshKit – placeholder tvary a sdílené materiály
+  discovery/   foťák, cestovní deník a místa k objevení – viz docs/DISCOVERY.md
 shaders/       sky (obloha, hvězdy, měsíc), terrain, grass (tráva kolem kamery), water
 resources/radio_stations/  .tres stanice
 assets/radio/<stanice>/    sem patří hudba (.ogg)
