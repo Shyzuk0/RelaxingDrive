@@ -12,6 +12,10 @@ signal sleep_requested(target_hour: float)
 signal player_vehicle_changed(in_vehicle: bool)
 ## Rychlost řízeného auta v km/h.
 signal vehicle_speed_changed(kmh: float)
+## Foto režim: skrytý HUD a zastavený čas.
+signal photo_mode_changed(on: bool)
+
+var photo_mode := false
 
 
 func toast(text: String) -> void:

@@ -1,15 +1,25 @@
 extends Node3D
 ## Procedurální svět: krajina s kopci, okružní silnice (nekonečná smyčka),
-## stromy, pouliční lampy a místo pro dům.
+## jezírko, lampy a místo pro dům. Vegetaci sází vegetation.gd, mraky clouds.gd.
 ## Vše se generuje z `world_seed` – jiný seed = jiná krajina.
+##
+## Rychlost: výšky a vzdálenost od silnice se spočítají jednou do mřížky
+## (_heights, _road_dist) a vše ostatní z ní jen čte. Terén se staví přímo
+## z polí (bez SurfaceTool) a kolize je jedna HeightMapShape3D.
 
 const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const Vegetation := preload("res://scripts/world/vegetation.gd")
+const Clouds := preload("res://scripts/world/clouds.gd")
+const WATER_SHADER := preload("res://shaders/water.gdshader")
+const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
 
-const ROAD_Y := 0.05
+const ROAD_Y := 0.03
 const HOUSE_DISTANCE_FROM_ROAD := 30.0
 ## Velikost kusu terénu v buňkách a kusu silnice ve vzorcích.
-const CHUNK_CELLS := 14
+const CHUNK_CELLS := 16
 const ROAD_CHUNK_SAMPLES := 30
+const LAKE_RADIUS := 42.0
+const WATER_Y := -0.7
 
 @export var world_seed := 2026
 
@@ -18,20 +28,22 @@ const ROAD_CHUNK_SAMPLES := 30
 ## Jak moc se silnice vlní (0 = kruh).
 @export_range(0.0, 0.4) var loop_wobble := 0.22
 @export var road_width := 7.0
-@export var road_samples := 600
-@export var lamp_spacing := 60.0
+@export var road_samples := 640
+@export var lamp_spacing := 55.0
 
 @export_group("Krajina")
-@export var terrain_half_size := 700.0
-@export var terrain_step := 10.0
-@export var hill_height := 22.0
-@export var tree_count := 2200
+@export var terrain_half_size := 704.0
+@export var terrain_step := 8.0
+@export var hill_height := 24.0
 
 ## Body středové čáry silnice (uzavřená smyčka).
 var road_points := PackedVector3Array()
 ## Kam postavit dům (+Z domu míří k silnici) a kam auto.
 var house_site := Transform3D.IDENTITY
 var car_spawn := Transform3D.IDENTITY
+var lake_center := Vector2.ZERO
+## Příjezdová cesta: [začátek u domu, konec u silnice] v rovině XZ.
+var driveway: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 
 var _road_noise := FastNoiseLite.new()
 var _hill_noise := FastNoiseLite.new()
@@ -39,20 +51,41 @@ var _color_noise := FastNoiseLite.new()
 var _house_xz := Vector2.ZERO
 var _lamp_lights: Array[OmniLight3D] = []
 var _lamp_material: StandardMaterial3D
+var _water_material: ShaderMaterial
+
+# Mřížka (side × side bodů) s výškami a vzdáleností od silnice.
+var _side := 0
+var _heights := PackedFloat32Array()
+var _road_dist := PackedFloat32Array()
+# Pracovní pole při stavbě kusu terénu.
+var _tv := PackedVector3Array()
+var _tn := PackedVector3Array()
+var _tc := PackedColorArray()
 
 
 func _ready() -> void:
 	add_to_group("night_lights")
-	if Graphics.low_quality:
-		tree_count = int(tree_count * 0.5)
+	var t0 := Time.get_ticks_msec()
 	_setup_noise()
 	_build_road_points()
 	_compute_sites()
+	_compute_grid()
 	_build_terrain()
+	_build_terrain_collision()
 	_build_road()
 	_build_driveway()
-	_scatter_trees()
+	_build_lake()
 	_place_lamps()
+	var veg := Node3D.new()
+	veg.name = "Vegetation"
+	veg.set_script(Vegetation)
+	add_child(veg)
+	veg.build(self)
+	var clouds := Node3D.new()
+	clouds.name = "Clouds"
+	clouds.set_script(Clouds)
+	add_child(clouds)
+	print("Svět vygenerován za %d ms" % (Time.get_ticks_msec() - t0))
 
 
 # --- Tvar světa ----------------------------------------------------------------
@@ -65,7 +98,7 @@ func _setup_noise() -> void:
 	_hill_noise.frequency = 0.004
 	_hill_noise.fractal_octaves = 3
 	_color_noise.seed = world_seed + 2
-	_color_noise.frequency = 0.02
+	_color_noise.frequency = 0.015
 
 
 ## Poloměr silnice v daném úhlu (silnice je "zvlněný kruh").
@@ -74,21 +107,74 @@ func road_radius_at(angle: float) -> float:
 	return loop_radius * (1.0 + loop_wobble * n * 1.5)
 
 
-## Přibližná vzdálenost bodu od středu silnice (rychlá, stačí pro krajinu).
+## Přibližná vzdálenost bodu od středu silnice (přesný výpočet, pomalejší).
 func distance_to_road(x: float, z: float) -> float:
 	return absf(Vector2(x, z).length() - road_radius_at(atan2(z, x)))
 
 
-## Výška terénu. U silnice a domu je rovina, dál kopce, na okraji hory.
+## Výška terénu (přesný výpočet). Pro hromadné dotazy použij height_at().
 func terrain_height(x: float, z: float) -> float:
+	return _height_formula(x, z, distance_to_road(x, z))
+
+
+func _height_formula(x: float, z: float, d_road: float) -> float:
 	var n := _hill_noise.get_noise_2d(x, z) * 0.5 + 0.5
 	var h := pow(clampf(n, 0.0, 1.0), 1.6) * hill_height
-	var flat := smoothstep(16.0, 60.0, distance_to_road(x, z))
+	var flat := smoothstep(14.0, 60.0, d_road)
 	flat *= smoothstep(20.0, 45.0, Vector2(x, z).distance_to(_house_xz))
 	h *= flat
+	# Jezírko: mělká prohlubeň.
+	var d_lake := Vector2(x, z).distance_to(lake_center)
+	h = lerpf(h, -2.2, 1.0 - smoothstep(LAKE_RADIUS * 0.75, LAKE_RADIUS * 1.35, d_lake))
 	var edge := maxf(absf(x), absf(z))
-	h += smoothstep(terrain_half_size * 0.75, terrain_half_size, edge) * 45.0
+	h += smoothstep(terrain_half_size * 0.72, terrain_half_size, edge) * 50.0
 	return h
+
+
+## Rychlá výška z předpočítané mřížky (bilineárně).
+func height_at(x: float, z: float) -> float:
+	return _grid_sample(_heights, x, z)
+
+
+## Rychlá vzdálenost od silnice z mřížky.
+func road_distance_at(x: float, z: float) -> float:
+	return _grid_sample(_road_dist, x, z)
+
+
+func grid_side() -> int:
+	return _side
+
+
+func house_xz() -> Vector2:
+	return _house_xz
+
+
+## Mřížka jako textura pro shadery (true = výšky, false = vzdálenost od silnice).
+func make_grid_texture(heights: bool) -> ImageTexture:
+	var img := Image.create_from_data(_side, _side, false, Image.FORMAT_RF,
+			(_heights if heights else _road_dist).to_byte_array())
+	return ImageTexture.create_from_image(img)
+
+
+func is_near_house(x: float, z: float, radius: float) -> bool:
+	return Vector2(x, z).distance_to(_house_xz) < radius
+
+
+func is_in_lake(x: float, z: float, margin := 0.0) -> bool:
+	return Vector2(x, z).distance_to(lake_center) < LAKE_RADIUS * 1.05 + margin
+
+
+func _grid_sample(arr: PackedFloat32Array, x: float, z: float) -> float:
+	var fx := clampf((x + terrain_half_size) / terrain_step, 0.0, _side - 1.001)
+	var fz := clampf((z + terrain_half_size) / terrain_step, 0.0, _side - 1.001)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - ix
+	var tz := fz - iz
+	var i := iz * _side + ix
+	var a := lerpf(arr[i], arr[i + 1], tx)
+	var b := lerpf(arr[i + _side], arr[i + _side + 1], tx)
+	return lerpf(a, b, tz)
 
 
 func _build_road_points() -> void:
@@ -99,7 +185,7 @@ func _build_road_points() -> void:
 		road_points[i] = Vector3(cos(a) * r, ROAD_Y, sin(a) * r)
 
 
-func _road_right(i: int) -> Vector3:
+func road_right(i: int) -> Vector3:
 	var n := road_points.size()
 	var tangent := road_points[(i + 1) % n] - road_points[(i - 1 + n) % n]
 	return tangent.normalized().cross(Vector3.UP).normalized()
@@ -115,72 +201,132 @@ func _compute_sites() -> void:
 	# Basis.looking_at míří -Z na cíl; my chceme +Z (dveře) k silnici.
 	var facing_road := Basis.looking_at(-to_road, Vector3.UP)
 	house_site = Transform3D(facing_road, house_pos)
-	var car_pos := p0 + outward * (road_width * 0.5 + 8.0)
+	var car_pos := p0 + outward * (road_width * 0.5 + 8.0) + facing_road.x * 2.5
 	car_pos.y = 0.6
 	car_spawn = Transform3D(facing_road, car_pos)
+	# Jezírko je uvnitř smyčky, kousek od domu – je vidět přes silnici.
+	var a := 0.32
+	var r := road_radius_at(a) - 95.0
+	lake_center = Vector2(cos(a) * r, sin(a) * r)
+
+
+func _compute_grid() -> void:
+	_side = int(terrain_half_size * 2.0 / terrain_step) + 1
+	_heights.resize(_side * _side)
+	_road_dist.resize(_side * _side)
+	for iz in _side:
+		var z := -terrain_half_size + iz * terrain_step
+		for ix in _side:
+			var x := -terrain_half_size + ix * terrain_step
+			var d := distance_to_road(x, z)
+			_road_dist[iz * _side + ix] = d
+			_heights[iz * _side + ix] = _height_formula(x, z, d)
 
 
 # --- Terén -----------------------------------------------------------------------
 
 func _build_terrain() -> void:
-	var cells := int(terrain_half_size * 2.0 / terrain_step)
-	var side := cells + 1
-	var heights := PackedFloat32Array()
-	heights.resize(side * side)
-	for iz in side:
-		for ix in side:
-			var x := -terrain_half_size + ix * terrain_step
-			var z := -terrain_half_size + iz * terrain_step
-			heights[iz * side + ix] = terrain_height(x, z)
-
 	# Terén je rozdělený na kusy: kamera nekreslí, co nevidí, a v rendereru
 	# Compatibility má každý kus jen pár lamp v dosahu (limit světel na objekt).
 	var parent := Node3D.new()
 	parent.name = "Terrain"
 	add_child(parent)
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 1.0
+	var m := ShaderMaterial.new()
+	m.shader = TERRAIN_SHADER
+	var cells := _side - 1
 	for cz in range(0, cells, CHUNK_CELLS):
 		for cx in range(0, cells, CHUNK_CELLS):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			st.set_smooth_group(-1)  # ploché stínování = low-poly vzhled
-			for iz in range(cz, mini(cz + CHUNK_CELLS, cells)):
-				for ix in range(cx, mini(cx + CHUNK_CELLS, cells)):
-					var v00 := _grid_vertex(ix, iz, heights, side)
-					var v10 := _grid_vertex(ix + 1, iz, heights, side)
-					var v01 := _grid_vertex(ix, iz + 1, heights, side)
-					var v11 := _grid_vertex(ix + 1, iz + 1, heights, side)
-					_add_tri(st, v00, v10, v01)
-					_add_tri(st, v10, v11, v01)
-			st.generate_normals()
 			var mi := MeshInstance3D.new()
 			mi.name = "Chunk_%d_%d" % [cx, cz]
-			mi.mesh = st.commit()
+			mi.mesh = _terrain_chunk_mesh(cx, cz, mini(cx + CHUNK_CELLS, cells), mini(cz + CHUNK_CELLS, cells))
 			mi.material_override = m
 			parent.add_child(mi)
-			mi.create_trimesh_collision()
 
 
-func _grid_vertex(ix: int, iz: int, heights: PackedFloat32Array, side: int) -> Vector3:
-	return Vector3(-terrain_half_size + ix * terrain_step, heights[iz * side + ix],
+## Jeden kus terénu: každý trojúhelník má vlastní vrcholy a normálu
+## (ploché stínování = low-poly vzhled) a barvu podle výšky, sklonu a šumu.
+func _terrain_chunk_mesh(x0: int, z0: int, x1: int, z1: int) -> ArrayMesh:
+	var tri_count := (x1 - x0) * (z1 - z0) * 2
+	# Packed pole se do funkcí předávají kopií, proto jsou to členské proměnné.
+	_tv = PackedVector3Array()
+	_tn = PackedVector3Array()
+	_tc = PackedColorArray()
+	_tv.resize(tri_count * 3)
+	_tn.resize(tri_count * 3)
+	_tc.resize(tri_count * 3)
+	var k := 0
+	for iz in range(z0, z1):
+		for ix in range(x0, x1):
+			var v00 := _grid_vertex(ix, iz)
+			var v10 := _grid_vertex(ix + 1, iz)
+			var v01 := _grid_vertex(ix, iz + 1)
+			var v11 := _grid_vertex(ix + 1, iz + 1)
+			# Úhlopříčku střídáme, ať terén nevypadá "pruhovaně".
+			if (ix + iz) % 2 == 0:
+				k = _put_tri(k, v00, v10, v01)
+				k = _put_tri(k, v10, v11, v01)
+			else:
+				k = _put_tri(k, v00, v11, v01)
+				k = _put_tri(k, v00, v10, v11)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _tv
+	arrays[Mesh.ARRAY_NORMAL] = _tn
+	arrays[Mesh.ARRAY_COLOR] = _tc
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _grid_vertex(ix: int, iz: int) -> Vector3:
+	return Vector3(-terrain_half_size + ix * terrain_step, _heights[iz * _side + ix],
 			-terrain_half_size + iz * terrain_step)
 
 
-func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	st.set_color(_grass_color((a + b + c) / 3.0))
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
+## Zapíše trojúhelník (pořadí po směru hodinových ručiček shora = líc nahoru).
+func _put_tri(k: int, a: Vector3, b: Vector3, c: Vector3) -> int:
+	var n := (c - a).cross(b - a).normalized()
+	var col := _ground_color((a + b + c) / 3.0, n.y)
+	_tv[k] = a
+	_tv[k + 1] = b
+	_tv[k + 2] = c
+	for j in 3:
+		_tn[k + j] = n
+		_tc[k + j] = col
+	return k + 3
 
 
-func _grass_color(p: Vector3) -> Color:
+func _ground_color(p: Vector3, up: float) -> Color:
 	var n := clampf(_color_noise.get_noise_2d(p.x, p.z) * 0.5 + 0.5, 0.0, 1.0)
-	var c := Color("78ad66").lerp(Color("a6c968"), n)
-	c = c.lerp(Color("cfdc8e"), clampf(p.y / (hill_height * 1.5), 0.0, 1.0) * 0.45)
-	c = c.lerp(Color("8f9ab0"), smoothstep(28.0, 45.0, p.y))
+	var c := Color("6fa85f").lerp(Color("a8cc6a"), n)
+	# Vyšší místa jsou sušší a světlejší.
+	c = c.lerp(Color("d3dc8f"), clampf(p.y / (hill_height * 1.4), 0.0, 1.0) * 0.4)
+	# Strmé svahy tmavší, do hlíny.
+	c = c.lerp(Color("7d8f55"), clampf((0.97 - up) * 6.0, 0.0, 0.6))
+	# Hory na okraji do modrošeda.
+	c = c.lerp(Color("9aa6bd"), smoothstep(30.0, 50.0, p.y))
+	# Břeh jezírka: písek a tmavší vlhká tráva.
+	c = c.lerp(Color("d8c99a"), clampf((-0.2 - p.y) * 1.2, 0.0, 1.0))
 	return c
+
+
+func _build_terrain_collision() -> void:
+	var body := StaticBody3D.new()
+	body.name = "TerrainCollision"
+	var shape := CollisionShape3D.new()
+	var hm := HeightMapShape3D.new()
+	hm.map_width = _side
+	hm.map_depth = _side
+	# Tvar se škáluje rovnoměrně krokem mřížky, výšky proto dělíme krokem.
+	var data := PackedFloat32Array()
+	data.resize(_heights.size())
+	for i in _heights.size():
+		data[i] = _heights[i] / terrain_step
+	hm.map_data = data
+	shape.shape = hm
+	shape.scale = Vector3.ONE * terrain_step
+	body.add_child(shape)
+	add_child(body)
 
 
 # --- Silnice ---------------------------------------------------------------------
@@ -197,33 +343,28 @@ func _build_road() -> void:
 		chunk.name = "RoadChunk_%d" % first
 		parent.add_child(chunk)
 		_add_mesh(chunk, "Asphalt", _strip_mesh([[-w, w]], ROAD_Y, false, first, last),
-				Color("55586a"), true)
+				Color("54586b"))
 		_add_mesh(chunk, "Shoulders", _strip_mesh([[-w - 1.2, -w], [w, w + 1.2]],
-				ROAD_Y - 0.01, false, first, last), Color("c2b48e"), true)
+				ROAD_Y - 0.01, false, first, last), Color("c9b98f"))
 		_add_mesh(chunk, "EdgeLines", _strip_mesh([[-w + 0.3, -w + 0.45], [w - 0.45, w - 0.3]],
-				ROAD_Y + 0.01, false, first, last), Color("f0ece0"), false)
+				ROAD_Y + 0.01, false, first, last), Color("f0ece0"))
 		_add_mesh(chunk, "CenterLine", _strip_mesh([[-0.08, 0.08]], ROAD_Y + 0.01, true, first, last),
-				Color("f3d27a"), false)
+				Color("f3d27a"))
 
 
 ## Pás podél silnice mezi vzorky `first` a `last`.
 ## `ranges` = seznam [od, do] bočních offsetů (doprava kladně).
 func _strip_mesh(ranges: Array, y: float, dashed: bool, first: int, last: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
+	var verts := PackedVector3Array()
 	var n := road_points.size()
-	var dist := 0.0
 	for i in range(first, last):
+		if dashed and (i / 2) % 2 == 1:
+			continue
 		var j := (i + 1) % n
 		var pa := road_points[i]
 		var pb := road_points[j]
-		var seg := pa.distance_to(pb)
-		if dashed and (i / 2) % 2 == 1:
-			dist += seg
-			continue
-		var ra := _road_right(i)
-		var rb := _road_right(j)
+		var ra := road_right(i)
+		var rb := road_right(j)
 		for r: Array in ranges:
 			var o0: float = r[0]
 			var o1: float = r[1]
@@ -231,27 +372,30 @@ func _strip_mesh(ranges: Array, y: float, dashed: bool, first: int, last: int) -
 			var a1 := pa + ra * o1
 			var b0 := pb + rb * o0
 			var b1 := pb + rb * o1
-			a0.y = y; a1.y = y; b0.y = y; b1.y = y
-			# Pořadí vrcholů je ve směru hodinových ručiček při pohledu shora (líc nahoru).
-			st.set_uv(Vector2(1, dist)); st.add_vertex(a1)
-			st.set_uv(Vector2(0, dist)); st.add_vertex(a0)
-			st.set_uv(Vector2(1, dist + seg)); st.add_vertex(b1)
-			st.set_uv(Vector2(0, dist)); st.add_vertex(a0)
-			st.set_uv(Vector2(0, dist + seg)); st.add_vertex(b0)
-			st.set_uv(Vector2(1, dist + seg)); st.add_vertex(b1)
-		dist += seg
-	return st.commit()
+			a0.y = y
+			a1.y = y
+			b0.y = y
+			b1.y = y
+			verts.append_array([a1, a0, b1, a0, b0, b1])
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	normals.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
-func _add_mesh(parent: Node, node_name: String, mesh: Mesh, color: Color,
-		collide: bool) -> MeshInstance3D:
+func _add_mesh(parent: Node, node_name: String, mesh: Mesh, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = mesh
 	mi.material_override = MeshKit.mat(color)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
-	if collide:
-		mi.create_trimesh_collision()
 	return mi
 
 
@@ -261,98 +405,32 @@ func _build_driveway() -> void:
 	var dir := Vector3(p0.x - house_pos.x, 0.0, p0.z - house_pos.z)
 	var length := dir.length() - road_width * 0.5 - 4.5
 	var mid := house_pos + dir.normalized() * (4.5 + length * 0.5 + 0.5)
-	mid.y = 0.035
-	var drive := MeshKit.box(self, Vector3(3.0, 0.05, length), mid, Color("c2b48e"))
+	mid.y = 0.02
+	var a := house_pos + dir.normalized() * 4.5
+	var b := house_pos + dir.normalized() * (5.0 + length)
+	driveway = [Vector2(a.x, a.z), Vector2(b.x, b.z)]
+	var drive := MeshKit.box(self, Vector3(3.0, 0.04, length), mid, Color("b8a987"))
 	drive.name = "Driveway"
 	drive.basis = house_site.basis
+	drive.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-# --- Stromy ------------------------------------------------------------------------
+# --- Jezírko -------------------------------------------------------------------------
 
-func _scatter_trees() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = world_seed + 7
-	var firs: Array[Transform3D] = []
-	var fir_colors: Array[Color] = []
-	var rounds: Array[Transform3D] = []
-	var round_colors: Array[Color] = []
-	var limit := terrain_half_size * 0.92
-	var attempts := 0
-	while firs.size() + rounds.size() < tree_count and attempts < tree_count * 6:
-		attempts += 1
-		var x := rng.randf_range(-limit, limit)
-		var z := rng.randf_range(-limit, limit)
-		if distance_to_road(x, z) < 12.0 or Vector2(x, z).distance_to(_house_xz) < 22.0:
-			continue
-		# Stromy tvoří háje, mezi nimi louky.
-		if _hill_noise.get_noise_2d(x * 2.3, z * 2.3) < -0.1 and rng.randf() < 0.8:
-			continue
-		var s := rng.randf_range(0.7, 1.5)
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.3), s))
-		var t := Transform3D(b, Vector3(x, terrain_height(x, z) - 0.1, z))
-		if rng.randf() < 0.6:
-			firs.append(t)
-			fir_colors.append(Color("3f7d5c").lerp(Color("2c6650"), rng.randf()))
-		else:
-			rounds.append(t)
-			var c := Color("8fbf5f").lerp(Color("6fa356"), rng.randf())
-			if rng.randf() < 0.06:
-				c = Color("f2b5c8")  # občas kvetoucí strom
-			round_colors.append(c)
-
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.2
-	trunk_mesh.bottom_radius = 0.3
-	trunk_mesh.height = 2.0
-	trunk_mesh.radial_segments = 6
-	var all_trees: Array[Transform3D] = []
-	all_trees.append_array(firs)
-	all_trees.append_array(rounds)
-	var trunk_colors: Array[Color] = []
-	for i in all_trees.size():
-		trunk_colors.append(Color("7a5236"))
-	_add_multimesh("Trunks", trunk_mesh, all_trees, trunk_colors, Vector3(0, 1.0, 0))
-
-	var fir_low := CylinderMesh.new()
-	fir_low.top_radius = 0.0
-	fir_low.bottom_radius = 1.9
-	fir_low.height = 3.2
-	fir_low.radial_segments = 7
-	_add_multimesh("FirsLow", fir_low, firs, fir_colors, Vector3(0, 3.0, 0))
-	var fir_top := CylinderMesh.new()
-	fir_top.top_radius = 0.0
-	fir_top.bottom_radius = 1.3
-	fir_top.height = 2.4
-	fir_top.radial_segments = 7
-	_add_multimesh("FirsTop", fir_top, firs, fir_colors, Vector3(0, 4.7, 0))
-
-	var crown := SphereMesh.new()
-	crown.radius = 1.8
-	crown.height = 3.2
-	crown.radial_segments = 8
-	crown.rings = 5
-	_add_multimesh("RoundCrowns", crown, rounds, round_colors, Vector3(0, 3.3, 0))
-
-
-func _add_multimesh(node_name: String, mesh: Mesh, xforms: Array[Transform3D],
-		colors: Array[Color], offset: Vector3) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = mesh
-	mm.instance_count = xforms.size()
-	for i in xforms.size():
-		var t := xforms[i]
-		mm.set_instance_transform(i, Transform3D(t.basis, t.origin + t.basis * offset))
-		mm.set_instance_color(i, colors[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = node_name
-	mmi.multimesh = mm
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 1.0
-	mmi.material_override = m
-	add_child(mmi)
+func _build_lake() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * LAKE_RADIUS * 2.9
+	plane.subdivide_width = 24
+	plane.subdivide_depth = 24
+	_water_material = ShaderMaterial.new()
+	_water_material.shader = WATER_SHADER
+	var water := MeshInstance3D.new()
+	water.name = "Lake"
+	water.mesh = plane
+	water.material_override = _water_material
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.position = Vector3(lake_center.x, WATER_Y, lake_center.y)
+	add_child(water)
 
 
 # --- Lampy ---------------------------------------------------------------------------
@@ -367,17 +445,22 @@ func _place_lamps() -> void:
 		if since_last < lamp_spacing:
 			continue
 		since_last = 0.0
-		var pos := road_points[i] + _road_right(i) * (road_width * 0.5 + 1.8)
+		var right := road_right(i)
+		var pos := road_points[i] + right * (road_width * 0.5 + 1.8)
 		pos.y = 0.0
 		var lamp := Node3D.new()
 		lamp.name = "Lamp%d" % _lamp_lights.size()
 		lamp.position = pos
+		# Rameno lampy míří nad silnici.
+		lamp.basis = Basis.looking_at(-right, Vector3.UP)
 		add_child(lamp)
-		MeshKit.cylinder(lamp, 0.08, 4.5, Vector3(0, 2.25, 0), pole_color, 0.06, 6)
-		MeshKit.sphere(lamp, 0.28, Vector3(0, 4.65, 0), Color.WHITE, _lamp_material)
+		MeshKit.cylinder(lamp, 0.08, 4.6, Vector3(0, 2.3, 0), pole_color, 0.06, 6)
+		MeshKit.box(lamp, Vector3(0.08, 0.08, 1.1), Vector3(0, 4.55, -0.5), pole_color)
+		MeshKit.cylinder(lamp, 0.22, 0.3, Vector3(0, 4.35, -1.0), Color.WHITE, 0.12, 8, _lamp_material)
 		var light := OmniLight3D.new()
-		light.position = Vector3(0, 4.3, 0)
-		light.omni_range = 14.0
+		light.position = Vector3(0, 4.0, -1.0)
+		light.omni_range = 15.0
+		light.omni_attenuation = 1.4
 		light.light_color = Color("ffd59a")
 		light.light_energy = 0.0
 		light.visible = false
@@ -388,6 +471,7 @@ func _place_lamps() -> void:
 ## Volá DayNightCycle přes skupinu "night_lights".
 func set_night(night: float) -> void:
 	for l in _lamp_lights:
-		l.light_energy = night * 2.2
+		l.light_energy = night * 2.4
 		l.visible = night > 0.05
 	_lamp_material.emission_energy_multiplier = 0.2 + night * 5.0
+	_water_material.set_shader_parameter("night", night)

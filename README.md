@@ -17,7 +17,12 @@ Den a noc se střídají, v autě hraje rádio.
 | Shift | běh | mezerník | ruční brzda |
 | mezerník | skok | F | vystoupit |
 | E | použít / nastoupit | R | rádio zap/vyp |
-| Esc | uvolnit myš | Q / E | předchozí / další stanice |
-| T | posunout čas o hodinu (ladění) | | |
+| Esc | menu | Q / E | předchozí / další stanice |
+| H | skrýt / ukázat HUD | C | kamera (za autem, blíž, z kabiny) |
+| P | foto režim (bez HUD, čas stojí) | myš | rozhlížení kolem auta |
+| T | posunout čas o hodinu | | |
+
+Esc otevře menu: kvalita grafiky (nízká, střední, vysoká), hlasitost rádia,
+přírody a motoru, citlivost myši, délka dne. Nastavení se ukládá.
 
 Design a styl: [docs/DESIGN.md](docs/DESIGN.md) · Pro vývoj s Claude Code: [CLAUDE.md](CLAUDE.md)

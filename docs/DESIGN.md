@@ -51,7 +51,9 @@ Co si z fotky bereme (náladu, ne konkrétní věci z té hry):
   tráva v noci působí modrozeleně. Hráč vždycky vidí, kam jde.
 - **Teplá světla jako kontrast:** lampy u silnice, okna domu, lucerny
   (`#ffd59a`) proti studené modré noci. To je hlavní kouzlo té fotky.
-- **Svítící voda (nápad na později):** jezírko/řeka, která v noci jemně modře svítí.
+- **Svítící voda:** jezírko kousek od domu v noci jemně modře svítí a třpytí se.
+- **Květiny v noci lehce září** (bílé, žluté, růžové, levandulové, modré).
+- **Lucerna u dveří** se v noci sama rozsvítí (teplé světlo jako na fotce).
 - **Zaoblené stromy** s okraji lehce prosvícenými měsícem (rim light, později).
 
 Paletu ladíš na jednom místě: `scripts/world/day_night_cycle.gd` → `keyframes`.

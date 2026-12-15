@@ -5,6 +5,8 @@ extends VehicleBody3D
 
 const MeshKit := preload("res://scripts/util/mesh_kit.gd")
 const Interactable := preload("res://scripts/interaction/interactable.gd")
+const ENGINE_SOUND := preload("res://scripts/vehicle/engine_sound.gd")
+const CAMERA_PRESETS := [Vector2(6.5, 2.4), Vector2(4.6, 1.8)]
 
 @export_group("Jízda")
 @export var engine_power := 1800.0
@@ -22,12 +24,19 @@ const Interactable := preload("res://scripts/interaction/interactable.gd")
 @export var camera_distance := 6.5
 @export var camera_height := 2.4
 @export var camera_smoothing := 6.0
+@export var mouse_look_return_delay := 1.5
 
 @export_group("Vzhled")
 @export var body_color := Color("5fa8a0")
 
 ## Hráč, který řídí (null = auto stojí prázdné).
 var driver = null
+## Režim kamery: 0 = za autem, 1 = blíž, 2 = z kabiny. Přepíná se klávesou C.
+var camera_mode := 0
+var _look_yaw := 0.0
+var _look_pitch := 0.0
+var _since_mouse := 99.0
+var _engine  # engine_sound.gd
 var _headlights: Array[SpotLight3D] = []
 var _headlight_mat: StandardMaterial3D
 
@@ -41,6 +50,11 @@ func _ready() -> void:
 	var door: Interactable = Interactable.attach(self, "Nastoupit do auta", Vector3(2.4, 2.0, 4.6), Vector3(0, 1.0, 0))
 	door.interacted.connect(_on_enter_requested)
 	camera.current = false
+	_engine = AudioStreamPlayer3D.new()
+	_engine.name = "EngineSound"
+	_engine.set_script(ENGINE_SOUND)
+	_engine.position = Vector3(0, 0.8, 1.4)
+	add_child(_engine)
 
 
 func is_occupied() -> bool:
@@ -89,15 +103,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		Radio.next_station()
 	elif event.is_action_pressed("radio_prev"):
 		Radio.prev_station()
+	elif event.is_action_pressed("camera_toggle"):
+		camera_mode = (camera_mode + 1) % 3
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_look_yaw -= event.relative.x * Settings.mouse_sensitivity
+		_look_pitch = clampf(_look_pitch - event.relative.y * Settings.mouse_sensitivity, -0.5, 0.6)
+		_since_mouse = 0.0
 
 
 # --- Fyzika ------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	_engine.speed = linear_velocity.length()
+	_engine.running = driver != null
 	if not driver:
 		engine_force = 0.0
 		brake = 5.0
 		steering = move_toward(steering, 0.0, steer_speed * delta)
+		_engine.throttle = 0.0
 		return
 
 	var forward_speed := linear_velocity.dot(global_basis.z)
@@ -125,12 +148,27 @@ func _physics_process(delta: float) -> void:
 		brake = rolling_brake
 	if Input.is_action_pressed("handbrake"):
 		brake = brake_force
+	_engine.throttle = absf(throttle)
 
 	_update_camera(delta)
 	GameEvents.vehicle_speed_changed.emit(get_speed_kmh())
 
 
 func _update_camera(delta: float) -> void:
+	# Pohled myší se po chvíli sám vrátí za auto.
+	_since_mouse += delta
+	if _since_mouse > mouse_look_return_delay:
+		var k := 1.0 - exp(-2.0 * delta)
+		_look_yaw = lerpf(_look_yaw, 0.0, k)
+		_look_pitch = lerpf(_look_pitch, 0.0, k)
+	var kmh := get_speed_kmh()
+	camera.fov = lerpf(camera.fov, 70.0 + clampf(kmh / 90.0, 0.0, 1.0) * 8.0, 1.0 - exp(-2.0 * delta))
+	if camera_mode == 2:
+		var cabin := global_transform * Transform3D(Basis.IDENTITY, Vector3(0.38, 1.45, -0.1))
+		var look := Basis(Vector3.UP, _look_yaw) * Basis(Vector3.RIGHT, _look_pitch)
+		# Kamera míří po -Z, auto po +Z → otočit o 180°.
+		camera.global_transform = Transform3D(cabin.basis * Basis(Vector3.UP, PI) * look, cabin.origin)
+		return
 	var target := _camera_target()
 	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-camera_smoothing * delta))
 	camera.look_at(global_position + Vector3.UP * 1.2 + _flat_forward() * 3.0)
@@ -142,7 +180,11 @@ func _snap_camera() -> void:
 
 
 func _camera_target() -> Vector3:
-	return global_position - _flat_forward() * camera_distance + Vector3.UP * camera_height
+	var preset: Vector2 = CAMERA_PRESETS[mini(camera_mode, 1)]
+	var back := (-_flat_forward()).rotated(Vector3.UP, _look_yaw)
+	var dist := preset.x * cos(_look_pitch)
+	var height := preset.y + preset.x * sin(_look_pitch)
+	return global_position + back * dist + Vector3.UP * height
 
 
 func _flat_forward() -> Vector3:

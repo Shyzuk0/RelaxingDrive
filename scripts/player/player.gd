@@ -7,11 +7,12 @@ const Interactable := preload("res://scripts/interaction/interactable.gd")
 @export var sprint_speed := 6.5
 @export var jump_velocity := 4.2
 @export var acceleration := 12.0
-@export var mouse_sensitivity := 0.0025
+@export var head_bob := 0.035
 
 ## Je hráč pod kontrolou? (false = sedí v autě)
 var active := true
 
+var _bob_time := 0.0
 var _focus: Interactable
 var _last_prompt := ""
 
@@ -29,8 +30,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not active:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		head.rotate_x(-event.relative.y * mouse_sensitivity)
+		rotate_y(-event.relative.x * Settings.mouse_sensitivity)
+		head.rotate_x(-event.relative.y * Settings.mouse_sensitivity)
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-85.0), deg_to_rad(85.0))
 	elif event.is_action_pressed("interact") and _focus:
 		get_viewport().set_input_as_handled()
@@ -53,7 +54,17 @@ func _physics_process(delta: float) -> void:
 	velocity.x = lerpf(velocity.x, target.x, k)
 	velocity.z = lerpf(velocity.z, target.z, k)
 	move_and_slide()
+	_update_head_bob(delta)
 	_update_focus()
+
+
+## Jemné pohupování hlavy při chůzi (klidné, žádná nevolnost).
+func _update_head_bob(delta: float) -> void:
+	var flat_speed := Vector2(velocity.x, velocity.z).length()
+	if is_on_floor() and flat_speed > 0.5:
+		_bob_time += delta * flat_speed * 1.8
+	var target := sin(_bob_time) * head_bob * clampf(flat_speed / walk_speed, 0.0, 1.5)
+	camera.position.y = lerpf(camera.position.y, target, 1.0 - exp(-10.0 * delta))
 
 
 func _update_focus() -> void:

@@ -17,16 +17,19 @@ texty ve hře česky, identifikátory v kódu anglicky, komentáře česky.
 ```
 scenes/        .tscn – co jde ladit v editoru (hráč, auto, dům, věci, HUD, main)
 scripts/
-  autoload/    Graphics (kvalita), GameEvents (signály), Controls (klávesy), Clock (čas), Radio
-  world/       world.gd (terén, silnice, stromy, lampy), day_night_cycle.gd, fireflies.gd
+  autoload/    Settings (kvalita, hlasitost, HUD; ukládá se), GameEvents (signály),
+               Controls (klávesy), Clock (čas), Radio
+  audio/       ambience.gd – generované zvuky přírody (vítr, ptáci, cvrčci)
+  world/       world.gd (terén, silnice, jezírko, lampy), vegetation.gd (stromy, tráva,
+               květiny, kameny), clouds.gd, day_night_cycle.gd, fireflies.gd
   player/      hráč pěšky (první osoba)
-  vehicle/     auto (VehicleBody3D)
+  vehicle/     auto (VehicleBody3D), engine_sound.gd
   house/       skořápka domu (CSG v kódu) + nábytek
   interaction/ Interactable – komponenta pro všechno, co jde použít klávesou E
   interactables/ konkrétní věci (lampa, postel, rádio, kafe, dveře, dalekohled)
-  ui/          HUD
+  ui/          HUD, pause_menu.gd (Esc)
   util/        MeshKit – placeholder tvary a sdílené materiály
-shaders/       sky.gdshader (obloha, hvězdy, měsíc, padající hvězdy)
+shaders/       sky (obloha, hvězdy, měsíc), terrain, grass (tráva kolem kamery), water
 resources/radio_stations/  .tres stanice
 assets/radio/<stanice>/    sem patří hudba (.ogg)
 ```
@@ -47,19 +50,27 @@ assets/radio/<stanice>/    sem patří hudba (.ogg)
 - **Nová stanice:** zkopírovat `.tres` v `resources/radio_stations/`.
 - Placeholder grafika je stavěná v kódu přes `MeshKit`. Při výměně za model
   (.glb) vlož model do scény a smaž placeholder volání.
-- **Výkon:** `Graphics.low_quality` se zapne samo na softwarovém GPU (llvmpipe)
-  nebo s `-- --low`. Nové drahé efekty (stíny, glow, částice) podle něj vypínej.
-  Velké meshe děl na kusy (terén i silnice už jsou) – Compatibility má limit
-  8 světel na objekt.
+- **Výkon:** `Settings.quality` (LOW/MEDIUM/HIGH, v menu nebo `-- --low/--medium/--high`).
+  Na softwarovém GPU (llvmpipe) se sama nastaví LOW. Nové drahé efekty podle ní
+  vypínej a reaguj na `Settings.changed`. Velké meshe děl na kusy (terén, silnice,
+  stromy už jsou) – Compatibility má limit 8 světel na objekt.
+- Hromadné věci (stromy, tráva) = MultiMesh a buffer plněný najednou.
+  Pozor: Packed pole (PackedFloat32Array…) se do funkcí předávají **kopií**.
+- Výšku terénu čti přes `world.height_at(x, z)` (rychlé, z mřížky).
+- Tráva je "koberec" kolem kamery v `grass.gdshader`; co má být bez trávy
+  (cesta, dům, voda), řeší masky v tom shaderu.
+- Barvy vrcholů jsou sRGB – v shaderu `pow(COLOR.rgb, vec3(2.2))`,
+  ve StandardMaterial `vertex_color_is_srgb = true`.
+- V sky shaderu v Compatibility nejde `TIME` uvnitř vlastních funkcí – předej parametrem.
 - Fyzikální vrstvy: 1 world, 2 player, 4 interactable (maska 8).
 
-## Známá rizika (kostra psaná bez spuštění Godotu)
-Kód byl napsán a syntakticky zkontrolován (gdtoolkit), ale **nebyl spuštěn
-v Godotu**. Při prvním spuštění zkontroluj hlavně:
-- `car.gd`: předpoklad, že VehicleBody3D jede po +Z a kladný `steering` = doleva.
-  Kdyby auto jelo obráceně, otoč znaménka v `_physics_process`.
-- Ladění auta (pérování, tření, síla motoru) je odhad.
-- `house.gd`: CSGPolygon3D štíty střechy – směr vytažení (`depth`).
-- `world.gd`: pořadí vrcholů (líc nahoru). Kdyby byl terén/silnice tmavý
-  nebo neviditelný shora, prohoď pořadí vrcholů v `_add_tri` / `_strip_mesh`.
-- Výkon generování terénu (GDScript, ~40 tis. trojúhelníků) při startu.
+## Testování
+- Rychlá kontrola chyb: `godot --headless --path . --quit-after 120`.
+- Screenshot bez okna (Linux, Xvfb): spustit hru pod `xvfb-run` s
+  `--rendering-driver opengl3` a skriptem, který po pár snímcích uloží
+  `get_viewport().get_texture().get_image()`.
+- Ověřeno: auto jede po +Z (kladný `engine_force` = dopředu).
+
+## Známé věci k doladění
+- Ladění auta (pérování, tření, síla motoru) je odhad – dolaď podle pocitu.
+- Bílé stěny a cesta jsou ve dne hodně světlé; případně snížit `sun.light_energy`.

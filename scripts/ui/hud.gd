@@ -5,8 +5,8 @@ extends CanvasLayer
 const RadioStation := preload("res://scripts/radio/radio_station.gd")
 
 const MARGIN := 20.0
-const WALK_HELP := "WASD chůze · myš rozhled · E použít · Esc uvolnit myš · T +1 hodina"
-const DRIVE_HELP := "W/S plyn a brzda · A/D zatáčení · mezerník ruční brzda · F vystoupit · R rádio · Q/E stanice"
+const WALK_HELP := "WASD chůze · myš rozhled · E použít · H skrýt HUD · Esc menu"
+const DRIVE_HELP := "W/S plyn a brzda · A/D zatáčení · mezerník ruční brzda · F vystoupit · R rádio · Q/E stanice · C kamera"
 
 var _prompt: Label
 var _clock: Label
@@ -16,10 +16,12 @@ var _toast: Label
 var _help: Label
 var _fade: ColorRect
 var _toast_tween: Tween
+var _root: Control
 
 
 func _ready() -> void:
 	var root := Control.new()
+	_root = root
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
@@ -52,6 +54,26 @@ func _ready() -> void:
 	GameEvents.player_vehicle_changed.connect(_on_vehicle_changed)
 	GameEvents.vehicle_speed_changed.connect(func(kmh: float) -> void: _speed.text = "%d km/h" % roundi(kmh))
 	Radio.station_changed.connect(_on_station_changed)
+	Settings.changed.connect(_update_visibility)
+	GameEvents.photo_mode_changed.connect(func(on: bool) -> void:
+		_update_visibility()
+		if on:
+			_flash("Foto režim – P pro návrat"))
+	_update_visibility()
+
+
+func _update_visibility() -> void:
+	var show := Settings.hud_visible and not GameEvents.photo_mode
+	for c in _root.get_children():
+		if c != _fade and c != _toast:
+			c.visible = show
+	if show:
+		_speed.visible = _in_vehicle
+
+
+## Krátká zpráva, která je vidět i se skrytým HUD.
+func _flash(text: String) -> void:
+	_on_toast(text)
 
 
 func _process(_delta: float) -> void:
@@ -96,8 +118,12 @@ func _on_station_changed(station: RadioStation, is_on: bool) -> void:
 	_radio.text = "♪  %s" % station.get_label() if is_on else ""
 
 
+var _in_vehicle := false
+
+
 func _on_vehicle_changed(in_vehicle: bool) -> void:
-	_speed.visible = in_vehicle
+	_in_vehicle = in_vehicle
+	_speed.visible = in_vehicle and Settings.hud_visible and not GameEvents.photo_mode
 	_speed.text = "0 km/h"
 	_help.text = DRIVE_HELP if in_vehicle else WALK_HELP
 

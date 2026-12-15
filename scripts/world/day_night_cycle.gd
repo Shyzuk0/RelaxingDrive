@@ -40,7 +40,6 @@ func _ready() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.glow_enabled = not Graphics.low_quality
 	_env.glow_intensity = 0.7
 	_env.glow_bloom = 0.05
 	_env.fog_enabled = true
@@ -53,7 +52,6 @@ func _ready() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.shadow_enabled = not Graphics.low_quality
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_max_distance = 80.0
 	add_child(_sun)
@@ -65,7 +63,17 @@ func _ready() -> void:
 	_moon.shadow_enabled = false
 	add_child(_moon)
 
+	_apply_quality()
+	Settings.changed.connect(_apply_quality)
 	_update(Clock.time)
+
+
+## Kvalita grafiky jde měnit za běhu v menu.
+func _apply_quality() -> void:
+	var q: int = Settings.quality
+	_env.glow_enabled = q != Settings.Quality.LOW
+	_sun.shadow_enabled = q != Settings.Quality.LOW
+	_sun.directional_shadow_max_distance = 120.0 if q == Settings.Quality.HIGH else 70.0
 
 
 func _process(_delta: float) -> void:
@@ -87,7 +95,7 @@ func _update(t: float) -> void:
 	var low := 1.0 - clampf(sun_height * 3.0, 0.0, 1.0)
 	var sun_color := Color("fff2dc").lerp(Color("ffa060"), low)
 	_sun.light_color = sun_color
-	_sun.light_energy = clampf(sun_height * 2.5, 0.0, 1.1)
+	_sun.light_energy = clampf(sun_height * 2.5, 0.0, 0.9)
 	_sun.visible = sun_height > -0.02
 	_moon.light_energy = clampf(to_moon.y * 2.0, 0.0, 1.0) * 0.45 * night
 	_moon.visible = _moon.light_energy > 0.01
@@ -101,7 +109,7 @@ func _update(t: float) -> void:
 	_sky_mat.set_shader_parameter("night", night)
 
 	_env.ambient_light_color = p.ambient
-	_env.ambient_light_energy = lerpf(0.75, 0.55, night)
+	_env.ambient_light_energy = lerpf(0.42, 0.6, night)
 	_env.fog_light_color = p.fog
 	_env.fog_density = lerpf(0.0018, 0.0035, night)
 	_env.glow_intensity = lerpf(0.5, 1.0, night)

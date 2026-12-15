@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/house/house.gd" id="1_house"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/door.tscn" id="2_door"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/interactables/old_radio.tscn" id="5_radio"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/coffee_mug.tscn" id="6_mug"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/telescope.tscn" id="7_telescope"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/lantern.tscn" id="8_lantern"]
 
 [node name="House" type="Node3D"]
 script = ExtResource("1_house")
@@ -31,3 +32,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, -3.3)
 
 [node name="Telescope" parent="." instance=ExtResource("7_telescope")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0, 3.9)
+
+[node name="Lantern" parent="." instance=ExtResource("8_lantern")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 0, 5.6)

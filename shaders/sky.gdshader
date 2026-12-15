@@ -14,7 +14,7 @@ float hash13(vec3 p) {
 	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
-vec3 stars(vec3 d) {
+vec3 stars(vec3 d, float time) {
 	vec3 p = d * 120.0;
 	vec3 cell = floor(p);
 	float r = hash13(cell);
@@ -23,16 +23,16 @@ vec3 stars(vec3 d) {
 	}
 	float dist = length(fract(p) - 0.5);
 	float star = smoothstep(0.3, 0.0, dist);
-	float twinkle = 0.65 + 0.35 * sin(TIME * (1.0 + r * 3.0) + r * 60.0);
+	float twinkle = 0.65 + 0.35 * sin(time * (1.0 + r * 3.0) + r * 60.0);
 	vec3 tint = mix(vec3(1.0, 0.92, 0.8), vec3(0.8, 0.9, 1.0), hash13(cell + 7.0));
 	return tint * star * twinkle * 1.6;
 }
 
-vec3 shooting_star(vec3 d) {
+vec3 shooting_star(vec3 d, float time) {
 	// Každých ~9 s jedna krátká padající hvězda na náhodném místě.
 	float period = 9.0;
-	float slot = floor(TIME / period);
-	float t = fract(TIME / period) * period;
+	float slot = floor(time / period);
+	float t = fract(time / period) * period;
 	if (t > 0.9) {
 		return vec3(0.0);
 	}
@@ -71,10 +71,10 @@ void sky() {
 
 	if (night > 0.01 && h > 0.0) {
 		float above = smoothstep(0.0, 0.2, h);
-		col += stars(d) * night * above;
+		col += stars(d, TIME) * night * above;
 		float band = exp(-pow(dot(d, normalize(vec3(0.3, 0.2, 1.0))) * 4.0, 2.0));
 		col += vec3(0.35, 0.28, 0.6) * band * 0.22 * night * above;
-		col += shooting_star(d) * night * above;
+		col += shooting_star(d, TIME) * night * above;
 	}
 	COLOR = col;
 }

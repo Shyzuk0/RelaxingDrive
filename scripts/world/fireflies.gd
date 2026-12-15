@@ -6,7 +6,7 @@ extends GPUParticles3D
 
 
 func _ready() -> void:
-	amount = 60 if Graphics.low_quality else 140
+	amount = 60 if Settings.low_quality else 140
 	lifetime = 8.0
 	local_coords = false
 	visibility_aabb = AABB(-area_size * 1.5, area_size * 3.0)

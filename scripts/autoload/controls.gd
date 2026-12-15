@@ -16,6 +16,10 @@ const BINDINGS := {
 	"radio_toggle": [KEY_R],
 	"radio_prev": [KEY_Q],
 	"radio_next": [KEY_E],
+	"camera_toggle": [KEY_C],
+	"toggle_hud": [KEY_H],
+	"photo_mode": [KEY_P],
+	"pause_menu": [KEY_ESCAPE],
 	"debug_time_forward": [KEY_T],
 }
 
@@ -31,11 +35,18 @@ func _enter_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed \
+	if get_tree().paused:
+		return
+	if event is InputEventMouseButton and event.pressed \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("toggle_hud"):
+		Settings.set_hud_visible(not Settings.hud_visible)
+	elif event.is_action_pressed("photo_mode"):
+		var on := not GameEvents.photo_mode
+		GameEvents.photo_mode = on
+		Clock.paused = on
+		GameEvents.photo_mode_changed.emit(on)
 	elif event.is_action_pressed("debug_time_forward"):
 		Clock.advance(1.0)
 		GameEvents.toast("Čas: %s" % Clock.get_clock_text())
