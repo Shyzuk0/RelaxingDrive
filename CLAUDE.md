@@ -21,8 +21,10 @@ scripts/
                Controls (klávesy), Clock (čas), Radio (rádio, kazeťák, sbírka), Weather
   audio/       ambience.gd – zvuky prostředí (biom, počasí, období, auto/dům), kroky,
                hrom, rozmístění kazet; sound_zone.gd – místo se zvukem (potok, vesnice…)
-  world/       world.gd (terén, silnice, jezírko, lampy), vegetation.gd (stromy, tráva,
-               květiny, kameny), clouds.gd, day_night_cycle.gd, fireflies.gd
+  world/       world.gd (terén, biomy, silnice, jezírko, lampy), vegetation.gd (stromy,
+               keře, kameny, levandule, slunečnice, tráva, květiny – podle biomu),
+               scenery.gd (okolí domu, větrný mlýn, ohrady), weather_fx.gd (částice
+               počasí, barvy období, vinětace), clouds.gd, day_night_cycle.gd, fireflies.gd
   player/      hráč pěšky (první osoba)
   vehicle/     auto (VehicleBody3D) – car.gd (vstup, kamera z kabiny, světla, páka),
                drivetrain.gd (motor, spojka, manuál 1–5/6 + R), car_model.gd (vzhled
@@ -33,7 +35,9 @@ scripts/
   ui/          HUD, pause_menu.gd (Esc)
   util/        MeshKit – placeholder tvary a sdílené materiály
   discovery/   foťák, cestovní deník a místa k objevení – viz docs/DISCOVERY.md
-shaders/       sky (obloha, hvězdy, měsíc), terrain, grass (tráva kolem kamery), water
+shaders/       sky (obloha, hvězdy, měsíc, duha, polární záře, blesk), terrain, grass
+               (tráva kolem kamery), foliage (stromy a rostliny), road, water, clouds,
+               weather_particle, vignette; palette.gdshaderinc = sdílené barvy krajiny
 resources/radio_stations/  .tres stanice (noční, místní: night_only, is_local, home_biomes…)
 assets/radio/<stanice>/    skladby (.ogg), dj/ = hlášky moderátora, tracks.json = názvy skladeb
 assets/music/              kazety (kazeta_*.ogg) a gramofonové desky (deska_*.ogg)
@@ -76,6 +80,25 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   ve StandardMaterial `vertex_color_is_srgb = true`.
 - V sky shaderu v Compatibility nejde `TIME` uvnitř vlastních funkcí – předej parametrem.
 - Fyzikální vrstvy: 1 world, 2 player, 4 interactable (maska 8).
+
+## Grafika, biomy, počasí
+- **Biomy** (world.gd): louka u domu, les, pole, vrchovina – úseky kolem smyčky
+  (`BIOME_SECTORS`). `biome_weights_at(x, z)` → Color(r les, g pole, b vrchovina,
+  a louka), `biome_at(x, z)` → "meadow"/"forest"/"field"/"mountain"/"lake".
+  Shadery čtou váhy z textury `make_biome_texture()`.
+- **Barvy krajiny** na jednom místě: `shaders/palette.gdshaderinc` (`ground_color`).
+  Terén i tráva ho používají, takže tráva má odstín terénu pod sebou.
+- **Globální parametry shaderů** (Projekt > Nastavení > Shader Globals):
+  `snow_cover`, `wetness`, `wind`, `autumn`, `blossom`, `leaf_tint`, `ground_tint`,
+  `night_amount`. Nastavuje je `weather_fx.gd` (a `night_amount` day_night_cycle.gd).
+  Nový shader na ně reaguje přes `#include "res://shaders/palette.gdshaderinc"`.
+- **Počasí a období**: autoload `Weather` (jen data, plynulé `rain/snow/fog/storm/
+  wetness/snow_cover`). Vizuál: weather_fx.gd, day_night_cycle.gd (paleta, mlha,
+  blesk, duha, polární záře), clouds.gd. V menu jde počasí i období zamknout.
+- **Stromy** = `foliage.gdshader`: UV.x 0 = dřevo, 1 = listí (barva instance),
+  UV.y = stínování odspodu. Modely v `vegetation.gd` (`_make_mesh`, `_make_lod_mesh`).
+  Nový druh: přidat do `Kind`, `KIND_*` tabulek a `BIOME_TREES`.
+- **LOD**: stromy mají do `KIND_LOD` m detailní model, dál jednoduchý.
 
 ## Testování
 - Rychlá kontrola chyb: `godot --headless --path . --quit-after 120`.
