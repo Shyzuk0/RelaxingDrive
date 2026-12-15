@@ -6,7 +6,7 @@ const RadioStation := preload("res://scripts/radio/radio_station.gd")
 
 const MARGIN := 20.0
 const WALK_HELP := "WASD chůze · myš rozhled · E použít · H skrýt HUD · Esc menu"
-const DRIVE_HELP := "W plyn · mezerník brzda · Shift spojka · drž LMB a táhni = řazení · A/D zatáčení · X ruční · L světla · V dálková · 1/3 blinkry · 2 výstražná · G klakson · N stěrače · F vystoupit · R rádio · Q/E stanice · K kazeta · C kamera"
+const DRIVE_HELP := "W plyn · mezerník brzda · Shift spojka · drž LMB a táhni = řazení · A/D zatáčení · X ruční · L světla · V dálková · 1/3 blinkry · 2 výstražná · G klakson · N stěrače · J automat · U tempomat · O okýnko · F vystoupit · R rádio · Q/E stanice · K kazeta · C kamera"
 
 var _prompt: Label
 var _clock: Label

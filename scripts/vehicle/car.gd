@@ -50,6 +50,8 @@ const CHASE_OFFSET := Vector2(6.0, 2.2)
 @export_group("Vzhled")
 @export var body_color := Color("5fa8a0")
 @export_enum("Hatchback", "Kombi") var body_style := 0
+## Pes v autě (sedí vzadu, po sebrání deníku přeskočí dopředu).
+@export var has_dog := false
 
 ## Hráč, který řídí (null = auto stojí prázdné).
 var driver = null
@@ -94,6 +96,16 @@ var _wiper_pause := 0.0
 var _drops := 0.0
 var _drop_seed := 0.0
 var _sounds  # car_sounds.gd
+
+## Automatická převodovka (volba, J když auto stojí). Režim "N" / "D" / "R".
+var automatic := false
+var _auto_mode := "N"
+var _auto_shift_t := 0.0
+var _auto_pending := 0
+var _auto_cooldown := 0.0
+## Tempomat (U): cílová rychlost v m/s, 0 = vypnuto.
+var cruise_speed := 0.0
+var window_open := false
 
 @onready var chase_camera: Camera3D = $ChaseCamera
 @onready var visual: Node3D = $Visual
@@ -165,6 +177,14 @@ func _ready() -> void:
 	Settings.changed.connect(_update_overlay_visibility)
 	GameEvents.photo_mode_changed.connect(func(_on: bool) -> void: _update_overlay_visibility())
 	_update_lights()
+	if Settings.get("automatic_gearbox") == true:
+		automatic = true
+	if has_dog:
+		var dog := Node3D.new()
+		dog.name = "Dog"
+		dog.set_script(preload("res://scripts/vehicle/car_dog.gd"))
+		dog.car = self
+		add_child(dog)
 
 
 func is_occupied() -> bool:
@@ -290,6 +310,30 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("hazard"):
 		hazard_on = not hazard_on
 		_sounds.switch_click()
+	elif event.is_action_pressed("gearbox_mode"):
+		if get_speed_kmh() > 3.0:
+			GameEvents.toast("Převodovku přepneš, až auto stojí.")
+		else:
+			automatic = not automatic
+			_auto_mode = "N"
+			drivetrain.try_shift(0)
+			_knob = Vector2.ZERO
+			GameEvents.toast("Automat: plyn W, páka dopředu = D, zpátečka = R. Spojka netřeba." if automatic \
+					else "Manuál: řaď myší se spojkou (Shift).")
+	elif event.is_action_pressed("cruise_control"):
+		if cruise_speed > 0.0:
+			_cruise_off("Tempomat vypnutý")
+		elif linear_velocity.dot(global_basis.z) < 8.0:
+			GameEvents.toast("Tempomat jde zapnout od 30 km/h.")
+		else:
+			cruise_speed = linear_velocity.dot(global_basis.z)
+			GameEvents.toast("Tempomat %d km/h" % roundi(cruise_speed * 3.6))
+	elif event.is_action_pressed("car_window"):
+		window_open = not window_open
+		_sounds.switch_click()
+		if GameEvents.has_signal("vehicle_window_changed"):
+			GameEvents.vehicle_window_changed.emit(window_open)
+		GameEvents.toast("Okýnko stažené – je slyšet venek." if window_open else "Okýnko zavřené.")
 	elif event.is_action_pressed("wipers"):
 		wiper_mode = (wiper_mode + 1) % 3
 		_sounds.switch_click()
@@ -313,20 +357,26 @@ func move_lever(d: Vector2) -> void:
 		else:
 			k.x = col
 			# Bez spojky se páka do převodu nedostane (zaskřípe).
-			if absf(ny) > GRIND_LIMIT and absf(k.y) <= GRIND_LIMIT and drivetrain.clutch < 0.7 \
+			if absf(ny) > GRIND_LIMIT and absf(k.y) <= GRIND_LIMIT and drivetrain.clutch < 0.7 and not automatic \
 					and drivetrain.gear != g:
 				ny = signf(ny) * GRIND_LIMIT
 				_on_grind()
 			# Zařadí se až na konci dráhy. Už zařazený převod páku nedrží
 			# "přicvaknutou" – i pomalým tahem myši jde vždycky vyřadit.
 			if absf(ny) >= 0.9 and drivetrain.gear != g:
-				if drivetrain.try_shift(g):
+				if automatic:
+					if _auto_select(g):
+						ny = signf(ny)
+					else:
+						ny = signf(ny) * GRIND_LIMIT
+				elif drivetrain.try_shift(g):
 					ny = signf(ny)
 				else:
 					ny = signf(ny) * GRIND_LIMIT
 	k.y = ny
-	if absf(k.y) < 0.6 and drivetrain.gear != 0:
+	if absf(k.y) < 0.6 and drivetrain.gear != 0 and (not automatic or absf(_knob.y) >= 0.6):
 		drivetrain.try_shift(0)
+		_auto_mode = "N"
 	_knob = k
 
 
@@ -394,6 +444,16 @@ func _physics_process(delta: float) -> void:
 		_brake_input = Input.get_action_strength("brake")
 		steer_input = Input.get_axis("move_right", "move_left")
 
+	if driver:
+		if cruise_speed > 0.0:
+			if _brake_input > 0.05 or (not automatic and clutch_in > 0.5) or handbrake_on:
+				_cruise_off("Tempomat vypnutý")
+			else:
+				throttle_in = maxf(throttle_in, clampf(0.25 + (cruise_speed - forward_speed) * 0.3, 0.0, 1.0))
+		if automatic:
+			clutch_in = _auto_update(delta, throttle_in, forward_speed)
+			if _auto_shift_t > 0.0:
+				throttle_in = 0.0
 	var force: float = drivetrain.update(delta, throttle_in, clutch_in, forward_speed)
 	engine_force = force * power_scale / _traction_wheels
 
@@ -578,6 +638,66 @@ func _update_wipers(delta: float) -> void:
 	dm.set_shader_parameter("time_seed", _drop_seed)
 
 
+func _cruise_off(msg: String) -> void:
+	cruise_speed = 0.0
+	GameEvents.toast(msg)
+
+
+## Automat zvolený pákou: dopředu = D, R = zpátečka (jen když auto skoro stojí).
+func _auto_select(g: int) -> bool:
+	var speed := linear_velocity.dot(global_basis.z)
+	if g < 0:
+		if speed > 1.5:
+			GameEvents.toast("Na zpátečku až zastavíš.")
+			return false
+		_auto_mode = "R"
+		return drivetrain.try_shift(-1, true)
+	if speed < -1.5:
+		GameEvents.toast("Nejdřív zastav.")
+		return false
+	_auto_mode = "D"
+	return drivetrain.try_shift(1 if drivetrain.gear <= 0 else drivetrain.gear, true)
+
+
+## Řídí převody a spojku automatu. Vrací, jak moc má být sešlápnutá spojka.
+func _auto_update(delta: float, throttle_in: float, speed: float) -> float:
+	if _auto_mode == "N" and throttle_in > 0.1 and absf(speed) < 1.0 and _brake_input < 0.05:
+		_auto_mode = "D"
+		drivetrain.try_shift(1, true)
+		_knob = _gates[1]
+	if not drivetrain.engine_on or _auto_mode == "N":
+		return 1.0
+	if _auto_shift_t > 0.0:
+		_auto_shift_t -= delta
+		if _auto_shift_t <= 0.15 and _auto_pending != 0:
+			drivetrain.try_shift(_auto_pending, true)
+			_auto_pending = 0
+		return 1.0
+	var g := drivetrain.gear
+	# Rozhoduje se podle otáček kol (ne motoru – ten při řazení vyletí).
+	var rpm := drivetrain.wheel_rpm(speed)
+	_auto_cooldown = maxf(_auto_cooldown - delta, 0.0)
+	if _auto_mode == "D":
+		if absf(speed) < 2.0 and g > 1:
+			drivetrain.try_shift(1, true)
+		elif _auto_cooldown <= 0.0 and drivetrain.engagement() > 0.95:
+			var up_rpm := 2600.0 + throttle_in * 2600.0
+			if g < gear_count and rpm > up_rpm:
+				_auto_pending = g + 1
+				_auto_shift_t = 0.3
+				_auto_cooldown = 1.0
+				return 1.0
+			if g > 1 and rpm < 1300.0 + throttle_in * 900.0:
+				_auto_pending = g - 1
+				_auto_shift_t = 0.3
+				_auto_cooldown = 1.0
+				return 1.0
+	# Skoro stojí a nešlape se na plyn → spojka ven (jako měnič, nechcípne).
+	if absf(speed) < 2.0 and throttle_in < 0.1 and rpm < 1100.0:
+		return 1.0
+	return 0.0
+
+
 func _update_brake_lights() -> void:
 	var braking := _brake_input > 0.05
 	var on := low_beams_on or high_beams_on
@@ -638,4 +758,8 @@ func _update_overlay() -> void:
 		parts.append("světla")
 	if handbrake_on:
 		parts.append("ruční brzda")
+	if cruise_speed > 0.0:
+		parts.append("tempomat %d km/h" % roundi(cruise_speed * 3.6))
+	if automatic:
+		parts.append("automat " + _auto_mode)
 	_overlay.lights_text = " · ".join(parts)
