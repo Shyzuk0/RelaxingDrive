@@ -18,8 +18,9 @@ texty ve hře česky, identifikátory v kódu anglicky, komentáře česky.
 scenes/        .tscn – co jde ladit v editoru (hráč, auto, dům, věci, HUD, main)
 scripts/
   autoload/    Settings (kvalita, hlasitost, HUD; ukládá se), GameEvents (signály),
-               Controls (klávesy), Clock (čas), Radio
-  audio/       ambience.gd – generované zvuky přírody (vítr, ptáci, cvrčci)
+               Controls (klávesy), Clock (čas), Radio (rádio, kazeťák, sbírka), Weather
+  audio/       ambience.gd – zvuky prostředí (biom, počasí, období, auto/dům), kroky,
+               hrom, rozmístění kazet; sound_zone.gd – místo se zvukem (potok, vesnice…)
   world/       world.gd (terén, silnice, jezírko, lampy), vegetation.gd (stromy, tráva,
                květiny, kameny), clouds.gd, day_night_cycle.gd, fireflies.gd
   player/      hráč pěšky (první osoba)
@@ -30,8 +31,11 @@ scripts/
   ui/          HUD, pause_menu.gd (Esc)
   util/        MeshKit – placeholder tvary a sdílené materiály
 shaders/       sky (obloha, hvězdy, měsíc), terrain, grass (tráva kolem kamery), water
-resources/radio_stations/  .tres stanice
-assets/radio/<stanice>/    sem patří hudba (.ogg)
+resources/radio_stations/  .tres stanice (noční, místní: night_only, is_local, home_biomes…)
+assets/radio/<stanice>/    skladby (.ogg), dj/ = hlášky moderátora, tracks.json = názvy skladeb
+assets/music/              kazety (kazeta_*.ogg) a gramofonové desky (deska_*.ogg)
+assets/sfx/                zvuky (*_loop.ogg = smyčky)
+tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz README tam)
 ```
 
 ## Konvence
@@ -47,7 +51,13 @@ assets/radio/<stanice>/    sem patří hudba (.ogg)
 - **Cokoli, co má reagovat na noc:** `add_to_group("night_lights")` a metoda
   `set_night(night: float)` (0 = den, 1 = noc).
 - **Nová klávesa:** přidat do `BINDINGS` v `scripts/autoload/controls.gd`.
-- **Nová stanice:** zkopírovat `.tres` v `resources/radio_stations/`.
+- **Nová stanice:** zkopírovat `.tres` v `resources/radio_stations/`, skladby do
+  `assets/radio/<stanice>/`, hlášky do `.../dj/` (názvy viz `tools/audio_gen/build_dj.py`).
+- **Zvuky:** hudba přes sběrnici `Music`, příroda `AmbienceOutside` (tlumí se filtrem
+  v zavřeném autě / v domě, posílá do `Ambience`), ostatní `Effects`.
+  Zvuky jsou vygenerované, ne nahrané – přegenerovat jde skripty v `tools/audio_gen/`.
+- **Kazeta ve světě:** `scenes/interactables/cassette.tscn` s `cassette_id` = název
+  souboru v `assets/music/` bez `.ogg`. Sebrání vyšle `GameEvents.cassette_found`.
 - Placeholder grafika je stavěná v kódu přes `MeshKit`. Při výměně za model
   (.glb) vlož model do scény a smaž placeholder volání.
 - **Výkon:** `Settings.quality` (LOW/MEDIUM/HIGH, v menu nebo `-- --low/--medium/--high`).

@@ -12,3 +12,4 @@ chord_seconds = 3.0
 arp_interval = 0.25
 brightness = 0.8
 volume = 0.6
+dj_chance = 0.55

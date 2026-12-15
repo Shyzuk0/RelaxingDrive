@@ -14,6 +14,15 @@ signal player_vehicle_changed(in_vehicle: bool)
 signal vehicle_speed_changed(kmh: float)
 ## Foto režim: skrytý HUD a zastavený čas.
 signal photo_mode_changed(on: bool)
+## Počasí se změnilo (Weather.State) / nové roční období (Weather.Season).
+signal weather_changed(state: int)
+signal season_changed(season: int)
+## Blesk v dálce: směr od hráče k blesku (záblesk na obloze, hrom se zpožděním).
+signal lightning(direction: Vector3)
+## Hráč našel kazetu / desku (id ze sbírky Radio, název skladby).
+signal cassette_found(id: String, title: String)
+## Okýnko auta stažené (true) / vytažené (false) – mění, jak moc je slyšet příroda.
+signal vehicle_window_changed(open: bool)
 
 var photo_mode := false
 

@@ -23,6 +23,7 @@ GameEvents="*res://scripts/autoload/game_events.gd"
 Controls="*res://scripts/autoload/controls.gd"
 Clock="*res://scripts/autoload/clock.gd"
 Radio="*res://scripts/autoload/radio.gd"
+Weather="*res://scripts/autoload/weather.gd"
 
 [display]
 
