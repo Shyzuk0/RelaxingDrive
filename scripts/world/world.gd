@@ -7,6 +7,9 @@ const MeshKit := preload("res://scripts/util/mesh_kit.gd")
 
 const ROAD_Y := 0.05
 const HOUSE_DISTANCE_FROM_ROAD := 30.0
+## Velikost kusu terénu v buňkách a kusu silnice ve vzorcích.
+const CHUNK_CELLS := 14
+const ROAD_CHUNK_SAMPLES := 30
 
 @export var world_seed := 2026
 
@@ -40,6 +43,8 @@ var _lamp_material: StandardMaterial3D
 
 func _ready() -> void:
 	add_to_group("night_lights")
+	if Graphics.low_quality:
+		tree_count = int(tree_count * 0.5)
 	_setup_noise()
 	_build_road_points()
 	_compute_sites()
@@ -128,28 +133,34 @@ func _build_terrain() -> void:
 			var z := -terrain_half_size + iz * terrain_step
 			heights[iz * side + ix] = terrain_height(x, z)
 
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)  # ploché stínování = low-poly vzhled
-	for iz in cells:
-		for ix in cells:
-			var v00 := _grid_vertex(ix, iz, heights, side)
-			var v10 := _grid_vertex(ix + 1, iz, heights, side)
-			var v01 := _grid_vertex(ix, iz + 1, heights, side)
-			var v11 := _grid_vertex(ix + 1, iz + 1, heights, side)
-			_add_tri(st, v00, v10, v01)
-			_add_tri(st, v10, v11, v01)
-	st.generate_normals()
-
-	var mi := MeshInstance3D.new()
-	mi.name = "Terrain"
-	mi.mesh = st.commit()
+	# Terén je rozdělený na kusy: kamera nekreslí, co nevidí, a v rendereru
+	# Compatibility má každý kus jen pár lamp v dosahu (limit světel na objekt).
+	var parent := Node3D.new()
+	parent.name = "Terrain"
+	add_child(parent)
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.roughness = 1.0
-	mi.material_override = m
-	add_child(mi)
-	mi.create_trimesh_collision()
+	for cz in range(0, cells, CHUNK_CELLS):
+		for cx in range(0, cells, CHUNK_CELLS):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_smooth_group(-1)  # ploché stínování = low-poly vzhled
+			for iz in range(cz, mini(cz + CHUNK_CELLS, cells)):
+				for ix in range(cx, mini(cx + CHUNK_CELLS, cells)):
+					var v00 := _grid_vertex(ix, iz, heights, side)
+					var v10 := _grid_vertex(ix + 1, iz, heights, side)
+					var v01 := _grid_vertex(ix, iz + 1, heights, side)
+					var v11 := _grid_vertex(ix + 1, iz + 1, heights, side)
+					_add_tri(st, v00, v10, v01)
+					_add_tri(st, v10, v11, v01)
+			st.generate_normals()
+			var mi := MeshInstance3D.new()
+			mi.name = "Chunk_%d_%d" % [cx, cz]
+			mi.mesh = st.commit()
+			mi.material_override = m
+			parent.add_child(mi)
+			mi.create_trimesh_collision()
 
 
 func _grid_vertex(ix: int, iz: int, heights: PackedFloat32Array, side: int) -> Vector3:
@@ -176,24 +187,34 @@ func _grass_color(p: Vector3) -> Color:
 
 func _build_road() -> void:
 	var w := road_width * 0.5
-	var asphalt := _strip_mesh([[-w, w]], ROAD_Y, false)
-	var shoulders := _strip_mesh([[-w - 1.2, -w], [w, w + 1.2]], ROAD_Y - 0.01, false)
-	var edges := _strip_mesh([[-w + 0.3, -w + 0.45], [w - 0.45, w - 0.3]], ROAD_Y + 0.01, false)
-	var center := _strip_mesh([[-0.08, 0.08]], ROAD_Y + 0.01, true)
-	_add_mesh("Road", asphalt, Color("55586a"), true)
-	_add_mesh("Shoulders", shoulders, Color("c2b48e"), true)
-	_add_mesh("EdgeLines", edges, Color("f0ece0"), false)
-	_add_mesh("CenterLine", center, Color("f3d27a"), false)
+	var parent := Node3D.new()
+	parent.name = "Road"
+	add_child(parent)
+	var n := road_points.size()
+	for first in range(0, n, ROAD_CHUNK_SAMPLES):
+		var last := mini(first + ROAD_CHUNK_SAMPLES, n)
+		var chunk := Node3D.new()
+		chunk.name = "RoadChunk_%d" % first
+		parent.add_child(chunk)
+		_add_mesh(chunk, "Asphalt", _strip_mesh([[-w, w]], ROAD_Y, false, first, last),
+				Color("55586a"), true)
+		_add_mesh(chunk, "Shoulders", _strip_mesh([[-w - 1.2, -w], [w, w + 1.2]],
+				ROAD_Y - 0.01, false, first, last), Color("c2b48e"), true)
+		_add_mesh(chunk, "EdgeLines", _strip_mesh([[-w + 0.3, -w + 0.45], [w - 0.45, w - 0.3]],
+				ROAD_Y + 0.01, false, first, last), Color("f0ece0"), false)
+		_add_mesh(chunk, "CenterLine", _strip_mesh([[-0.08, 0.08]], ROAD_Y + 0.01, true, first, last),
+				Color("f3d27a"), false)
 
 
-## Pás podél silnice. `ranges` = seznam [od, do] bočních offsetů (doprava kladně).
-func _strip_mesh(ranges: Array, y: float, dashed: bool) -> ArrayMesh:
+## Pás podél silnice mezi vzorky `first` a `last`.
+## `ranges` = seznam [od, do] bočních offsetů (doprava kladně).
+func _strip_mesh(ranges: Array, y: float, dashed: bool, first: int, last: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
 	var n := road_points.size()
 	var dist := 0.0
-	for i in n:
+	for i in range(first, last):
 		var j := (i + 1) % n
 		var pa := road_points[i]
 		var pb := road_points[j]
@@ -222,12 +243,13 @@ func _strip_mesh(ranges: Array, y: float, dashed: bool) -> ArrayMesh:
 	return st.commit()
 
 
-func _add_mesh(node_name: String, mesh: Mesh, color: Color, collide: bool) -> MeshInstance3D:
+func _add_mesh(parent: Node, node_name: String, mesh: Mesh, color: Color,
+		collide: bool) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = mesh
 	mi.material_override = MeshKit.mat(color)
-	add_child(mi)
+	parent.add_child(mi)
 	if collide:
 		mi.create_trimesh_collision()
 	return mi

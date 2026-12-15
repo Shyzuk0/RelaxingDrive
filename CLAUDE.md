@@ -1,6 +1,7 @@
 # Relaxing Drive – poznámky pro Claude Code
 
-Klidná 3D řidičská hra v **Godot 4.5 (GDScript)**, renderer Forward+.
+Klidná 3D řidičská hra v **Godot 4.5 (GDScript)**, renderer **Compatibility**
+(OpenGL, kvůli slabší grafice na notebooku – drž efekty lehké).
 Design a styl: `docs/DESIGN.md`. Uživatel píše česky – odpovídej česky,
 texty ve hře česky, identifikátory v kódu anglicky, komentáře česky.
 
@@ -16,7 +17,7 @@ texty ve hře česky, identifikátory v kódu anglicky, komentáře česky.
 ```
 scenes/        .tscn – co jde ladit v editoru (hráč, auto, dům, věci, HUD, main)
 scripts/
-  autoload/    GameEvents (signály), Controls (klávesy), Clock (čas), Radio
+  autoload/    Graphics (kvalita), GameEvents (signály), Controls (klávesy), Clock (čas), Radio
   world/       world.gd (terén, silnice, stromy, lampy), day_night_cycle.gd, fireflies.gd
   player/      hráč pěšky (první osoba)
   vehicle/     auto (VehicleBody3D)
@@ -46,6 +47,10 @@ assets/radio/<stanice>/    sem patří hudba (.ogg)
 - **Nová stanice:** zkopírovat `.tres` v `resources/radio_stations/`.
 - Placeholder grafika je stavěná v kódu přes `MeshKit`. Při výměně za model
   (.glb) vlož model do scény a smaž placeholder volání.
+- **Výkon:** `Graphics.low_quality` se zapne samo na softwarovém GPU (llvmpipe)
+  nebo s `-- --low`. Nové drahé efekty (stíny, glow, částice) podle něj vypínej.
+  Velké meshe děl na kusy (terén i silnice už jsou) – Compatibility má limit
+  8 světel na objekt.
 - Fyzikální vrstvy: 1 world, 2 player, 4 interactable (maska 8).
 
 ## Známá rizika (kostra psaná bez spuštění Godotu)

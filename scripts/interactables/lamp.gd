@@ -21,7 +21,7 @@ func _ready() -> void:
 	_light.position = Vector3(0, 0.4, 0)
 	_light.omni_range = 6.0
 	_light.light_color = light_color
-	_light.shadow_enabled = true
+	_light.shadow_enabled = not Graphics.low_quality
 	add_child(_light)
 	_interactable = Interactable.attach(self, "", Vector3(0.5, 0.6, 0.5), Vector3(0, 0.3, 0))
 	_interactable.interacted.connect(_toggle)

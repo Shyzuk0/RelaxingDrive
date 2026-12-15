@@ -79,4 +79,4 @@ damping_relaxation = 0.6
 [node name="ChaseCamera" type="Camera3D" parent="."]
 top_level = true
 fov = 70.0
-far = 2000.0
+far = 900.0

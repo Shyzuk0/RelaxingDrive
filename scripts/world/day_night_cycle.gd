@@ -30,18 +30,17 @@ func _ready() -> void:
 	_sky_mat.shader = SKY_SHADER
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
-	sky.process_mode = Sky.PROCESS_MODE_REALTIME
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	# Ambient i odrazy počítáme bez oblohy, takže se nemusí přepočítávat
+	# radiance mapa (drahé). Obloha se jen kreslí na pozadí.
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.ssao_enabled = true
-	_env.ssao_intensity = 1.5
-	_env.glow_enabled = true
+	_env.glow_enabled = not Graphics.low_quality
 	_env.glow_intensity = 0.7
 	_env.glow_bloom = 0.05
 	_env.fog_enabled = true
@@ -54,15 +53,16 @@ func _ready() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 150.0
+	_sun.shadow_enabled = not Graphics.low_quality
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_max_distance = 80.0
 	add_child(_sun)
 
 	_moon = DirectionalLight3D.new()
 	_moon.name = "Moon"
 	_moon.light_color = Color("9fb4ff")
-	_moon.shadow_enabled = true
-	_moon.directional_shadow_max_distance = 120.0
+	# Stíny jen od slunce – dvě stínová světla jsou zbytečně drahá.
+	_moon.shadow_enabled = false
 	add_child(_moon)
 
 	_update(Clock.time)

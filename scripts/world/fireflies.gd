@@ -6,7 +6,7 @@ extends GPUParticles3D
 
 
 func _ready() -> void:
-	amount = 260
+	amount = 60 if Graphics.low_quality else 140
 	lifetime = 8.0
 	local_coords = false
 	visibility_aabb = AABB(-area_size * 1.5, area_size * 3.0)
@@ -19,10 +19,8 @@ func _ready() -> void:
 	pm.spread = 180.0
 	pm.initial_velocity_min = 0.1
 	pm.initial_velocity_max = 0.5
-	pm.turbulence_enabled = true
-	pm.turbulence_noise_strength = 1.0
-	pm.turbulence_influence_min = 0.05
-	pm.turbulence_influence_max = 0.15
+	pm.damping_min = 0.02
+	pm.damping_max = 0.08
 	var fade := Gradient.new()
 	fade.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
 	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
