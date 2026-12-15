@@ -44,7 +44,7 @@ const BINDINGS := {
 	"debug_time_forward": [KEY_T],
 	# Pohodlí: zen režim, cesta domů (držet), rychlé uložení, nápověda.
 	"zen_mode": [KEY_Z],
-	"travel_home": [KEY_J],
+	"travel_home": [KEY_HOME],
 	"quick_save": [KEY_F5],
 	"help_toggle": [KEY_F1],
 }
@@ -220,6 +220,7 @@ func event_label(ev: InputEvent) -> String:
 			KEY_ENTER: return "Enter"
 			KEY_TAB: return "Tab"
 			KEY_BACKSPACE: return "Backspace"
+			KEY_HOME: return "Home"
 			KEY_UP: return "↑"
 			KEY_DOWN: return "↓"
 			KEY_LEFT: return "←"
