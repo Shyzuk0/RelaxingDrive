@@ -6,9 +6,12 @@ signal picked
 
 const MeshKit := preload("res://scripts/util/mesh_kit.gd")
 const Interactable := preload("res://scripts/interaction/interactable.gd")
+const Lore := preload("res://scripts/discovery/lore.gd")
 
-## "camera" nebo "journal"
+## "camera", "journal", "souvenir" nebo "story"
 var kind := "camera"
+## U suvenýru a stránky: id druhu místa, u kterého leží.
+var data := ""
 
 var _taken := false
 var _sparkle: MeshInstance3D
@@ -21,16 +24,27 @@ func _ready() -> void:
 		_build_camera()
 		var it = Interactable.attach(self, "Vzít starý foťák", Vector3(0.4, 0.3, 0.4), Vector3(0, 0.1, 0))
 		it.interacted.connect(pick)
-	else:
+	elif kind == "journal":
 		_build_journal()
 		var it = Interactable.attach(self, "Vzít cestovní deník", Vector3(0.4, 0.2, 0.45), Vector3(0, 0.05, 0))
+		it.interacted.connect(pick)
+	elif kind == "souvenir":
+		var s: Dictionary = Lore.SOUVENIRS.get(data, {})
+		_build_souvenir(s)
+		var it = Interactable.attach(self, "Sebrat suvenýr: %s" % s.get("name", "?"), Vector3(0.7, 0.8, 0.7), Vector3(0, 0.35, 0))
+		it.interacted.connect(pick)
+	else:
+		_build_story_page()
+		var it = Interactable.attach(self, "Sebrat starou stránku", Vector3(0.7, 0.8, 0.7), Vector3(0, 0.35, 0))
 		it.interacted.connect(pick)
 	# Jemné třpytky, ať si věci všimneš.
 	_sparkle_mat = StandardMaterial3D.new()
 	_sparkle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_sparkle_mat.albedo_color = Color(1.0, 0.95, 0.75, 0.0)
 	_sparkle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_sparkle = MeshKit.sphere(self, 0.012, Vector3(0.09, 0.15, 0.04), Color.WHITE, _sparkle_mat)
+	var big := kind == "souvenir" or kind == "story"
+	_sparkle = MeshKit.sphere(self, 0.04 if big else 0.012,
+			Vector3(0.1, 0.62, 0.05) if big else Vector3(0.09, 0.15, 0.04), Color.WHITE, _sparkle_mat)
 	_sparkle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -76,6 +90,36 @@ func _build_camera() -> void:
 	MeshKit.box(self, Vector3(0.035, 0.025, 0.01), Vector3(0.06, 0.09, 0.036), Color("e8e2d0"))
 	# Řemínek
 	MeshKit.box(self, Vector3(0.012, 0.012, 0.12), Vector3(-0.1, 0.06, -0.06), Color("8a5a3a")).rotation.y = 0.4
+
+
+## Malý kamenný podstavec, ať věc v trávě není schovaná.
+func _pedestal() -> void:
+	var stone := MeshKit.cylinder(self, 0.28, 0.42, Vector3(0, 0.21, 0), Color("a9a294"), 0.22, 8)
+	stone.name = "Pedestal"
+
+
+func _build_souvenir(s: Dictionary) -> void:
+	_pedestal()
+	var col: Color = s.get("color", Color.WHITE)
+	match s.get("shape", "box"):
+		"sphere":
+			MeshKit.sphere(self, 0.08, Vector3(0, 0.5, 0), col)
+		"flat":
+			MeshKit.box(self, Vector3(0.18, 0.02, 0.12), Vector3(0, 0.43, 0), col).rotation.y = 0.4
+		"jar":
+			MeshKit.cylinder(self, 0.06, 0.12, Vector3(0, 0.48, 0), col)
+			MeshKit.cylinder(self, 0.062, 0.025, Vector3(0, 0.55, 0), col.darkened(0.3))
+		_:
+			MeshKit.box(self, Vector3(0.12, 0.09, 0.1), Vector3(0, 0.47, 0), col).rotation.y = 0.3
+	# Mašlička, ať je jasné, že je to dárek kraje
+	MeshKit.box(self, Vector3(0.03, 0.03, 0.03), Vector3(0.08, 0.45, 0.08), Color("c8423a"))
+
+
+func _build_story_page() -> void:
+	_pedestal()
+	var roll := MeshKit.cylinder(self, 0.035, 0.24, Vector3(0, 0.47, 0), Color("efe4c8"))
+	roll.rotation.z = PI * 0.5
+	MeshKit.cylinder(self, 0.04, 0.03, Vector3(0, 0.47, 0), Color("b8443a")).rotation.z = PI * 0.5
 
 
 func _build_journal() -> void:
