@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RadioStation" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/radio/radio_station.gd" id="1_station"]
+
+[resource]
+script = ExtResource("1_station")
+station_name = "Ranní Káva"
+frequency_mhz = 101.7
+tracks_folder = "res://assets/radio/ranni_kava"
+chords = [PackedInt32Array(60, 64, 67), PackedInt32Array(57, 60, 64), PackedInt32Array(53, 57, 60), PackedInt32Array(55, 59, 62)]
+chord_seconds = 3.0
+arp_interval = 0.25
+brightness = 0.8
+volume = 0.6

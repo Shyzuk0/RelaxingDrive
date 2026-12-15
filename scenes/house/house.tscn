@@ -1,0 +1,33 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/house/house.gd" id="1_house"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/door.tscn" id="2_door"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/lamp.tscn" id="3_lamp"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/bed.tscn" id="4_bed"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/old_radio.tscn" id="5_radio"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/coffee_mug.tscn" id="6_mug"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/telescope.tscn" id="7_telescope"]
+
+[node name="House" type="Node3D"]
+script = ExtResource("1_house")
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.5, 0.3, -1)
+
+[node name="Door" parent="." instance=ExtResource("2_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 4.9)
+
+[node name="Lamp" parent="." instance=ExtResource("3_lamp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0.78, -2.2)
+
+[node name="OldRadio" parent="." instance=ExtResource("5_radio")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 0.78, -2.2)
+
+[node name="CoffeeMug" parent="." instance=ExtResource("6_mug")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 0.78, -1.75)
+
+[node name="Bed" parent="." instance=ExtResource("4_bed")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, -3.3)
+
+[node name="Telescope" parent="." instance=ExtResource("7_telescope")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0, 3.9)

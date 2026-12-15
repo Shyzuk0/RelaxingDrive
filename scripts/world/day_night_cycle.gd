@@ -1,0 +1,132 @@
+extends Node3D
+## Vizuál dne a noci: obloha, slunce, měsíc, mlha, ambient.
+## Čas bere z autoloadu Clock. Paletu ladíš v KEYFRAMES níže.
+## Všechny uzly ve skupině "night_lights" dostanou set_night(0..1).
+
+const SKY_SHADER := preload("res://shaders/sky.gdshader")
+
+## Klíčové snímky palety. h = hodina. Mezi nimi se plynule míchá.
+## Den: pastelový, měkký, klidný. Noc: indigo/fialová, pohádková, čitelná.
+var keyframes := [
+	{h = 0.0, top = Color("0b1035"), horizon = Color("2d2a6e"), ambient = Color("3b4a8c"), fog = Color("1f2560")},
+	{h = 4.5, top = Color("0d1238"), horizon = Color("33306f"), ambient = Color("3b4a8c"), fog = Color("22285f")},
+	{h = 6.0, top = Color("3a4a8a"), horizon = Color("f0a07a"), ambient = Color("8a7aa0"), fog = Color("c79a94")},
+	{h = 7.5, top = Color("6aa2dc"), horizon = Color("f6dcc0"), ambient = Color("b9c8d8"), fog = Color("d8dde0")},
+	{h = 12.0, top = Color("5d9ee6"), horizon = Color("cfe8f5"), ambient = Color("c8dcec"), fog = Color("cfe2ee")},
+	{h = 17.0, top = Color("6198d8"), horizon = Color("f3dcb8"), ambient = Color("c8c8cc"), fog = Color("e0d8c8")},
+	{h = 18.8, top = Color("3c4a8e"), horizon = Color("ff9a66"), ambient = Color("a07a8a"), fog = Color("d98e72")},
+	{h = 20.2, top = Color("141a48"), horizon = Color("4a3a82"), ambient = Color("3d4682"), fog = Color("2a2a62")},
+]
+
+var _env: Environment
+var _sky_mat: ShaderMaterial
+var _sun: DirectionalLight3D
+var _moon: DirectionalLight3D
+var _last_night := -1.0
+
+
+func _ready() -> void:
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = SKY_SHADER
+	var sky := Sky.new()
+	sky.sky_material = _sky_mat
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = sky
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.ssao_enabled = true
+	_env.ssao_intensity = 1.5
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.7
+	_env.glow_bloom = 0.05
+	_env.fog_enabled = true
+	_env.fog_sky_affect = 0.15
+	_env.adjustment_enabled = true
+	_env.adjustment_saturation = 1.1
+	var world_env := WorldEnvironment.new()
+	world_env.environment = _env
+	add_child(world_env)
+
+	_sun = DirectionalLight3D.new()
+	_sun.name = "Sun"
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_max_distance = 150.0
+	add_child(_sun)
+
+	_moon = DirectionalLight3D.new()
+	_moon.name = "Moon"
+	_moon.light_color = Color("9fb4ff")
+	_moon.shadow_enabled = true
+	_moon.directional_shadow_max_distance = 120.0
+	add_child(_moon)
+
+	_update(Clock.time)
+
+
+func _process(_delta: float) -> void:
+	_update(Clock.time)
+
+
+func _update(t: float) -> void:
+	var p := _sample_palette(t)
+	var night := 1.0 - Clock.get_daylight()
+
+	# Slunce obíhá: 6:00 východ, 12:00 nahoře (ne úplně kolmo), 18:00 západ.
+	var a := (t - 6.0) / 12.0 * PI
+	var to_sun := Vector3(cos(a), sin(a) * 0.85, 0.45).normalized()
+	var to_moon := Vector3(-cos(a), -sin(a) * 0.85, 0.45).normalized()
+	_sun.basis = Basis.looking_at(-to_sun, Vector3.UP)
+	_moon.basis = Basis.looking_at(-to_moon, Vector3.UP)
+
+	var sun_height := to_sun.y
+	var low := 1.0 - clampf(sun_height * 3.0, 0.0, 1.0)
+	var sun_color := Color("fff2dc").lerp(Color("ffa060"), low)
+	_sun.light_color = sun_color
+	_sun.light_energy = clampf(sun_height * 2.5, 0.0, 1.1)
+	_sun.visible = sun_height > -0.02
+	_moon.light_energy = clampf(to_moon.y * 2.0, 0.0, 1.0) * 0.45 * night
+	_moon.visible = _moon.light_energy > 0.01
+
+	_sky_mat.set_shader_parameter("top_color", p.top)
+	_sky_mat.set_shader_parameter("horizon_color", p.horizon)
+	_sky_mat.set_shader_parameter("ground_color", p.fog.darkened(0.3))
+	_sky_mat.set_shader_parameter("sun_color", sun_color)
+	_sky_mat.set_shader_parameter("sun_dir", to_sun)
+	_sky_mat.set_shader_parameter("moon_dir", to_moon)
+	_sky_mat.set_shader_parameter("night", night)
+
+	_env.ambient_light_color = p.ambient
+	_env.ambient_light_energy = lerpf(0.75, 0.55, night)
+	_env.fog_light_color = p.fog
+	_env.fog_density = lerpf(0.0018, 0.0035, night)
+	_env.glow_intensity = lerpf(0.5, 1.0, night)
+
+	if absf(night - _last_night) > 0.005:
+		_last_night = night
+		get_tree().call_group("night_lights", "set_night", night)
+
+
+func _sample_palette(t: float) -> Dictionary:
+	var count := keyframes.size()
+	for i in count:
+		var k0: Dictionary = keyframes[i]
+		var k1: Dictionary = keyframes[(i + 1) % count]
+		var h0: float = k0.h
+		var h1: float = k1.h if i + 1 < count else k1.h + 24.0
+		var tt := t
+		if i + 1 == count and tt < h0:
+			tt += 24.0
+		if tt >= h0 and tt < h1:
+			var f := (tt - h0) / (h1 - h0)
+			return {
+				top = (k0.top as Color).lerp(k1.top, f),
+				horizon = (k0.horizon as Color).lerp(k1.horizon, f),
+				ambient = (k0.ambient as Color).lerp(k1.ambient, f),
+				fog = (k0.fog as Color).lerp(k1.fog, f),
+			}
+	return keyframes[0]

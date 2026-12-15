@@ -1,0 +1,18 @@
+extends Node
+## Globální sběrnice signálů (autoload "GameEvents").
+## Systémy o sobě navzájem nemusí vědět – jeden vyšle signál, HUD/zvuk/... ho chytí.
+
+## Text nápovědy u předmětu, na který se hráč dívá ("" = nic).
+signal interaction_prompt_changed(text: String)
+## Krátká zpráva nahoře na obrazovce.
+signal toast_requested(text: String)
+## Hráč jde spát – HUD udělá zatmívačku a posune čas na target_hour.
+signal sleep_requested(target_hour: float)
+## Hráč nastoupil (true) / vystoupil (false).
+signal player_vehicle_changed(in_vehicle: bool)
+## Rychlost řízeného auta v km/h.
+signal vehicle_speed_changed(kmh: float)
+
+
+func toast(text: String) -> void:
+	toast_requested.emit(text)
