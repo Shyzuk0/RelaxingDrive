@@ -2,6 +2,7 @@ extends Node3D
 ## Vizuál dne a noci: obloha, slunce, měsíc, mlha, ambient.
 ## Čas bere z autoloadu Clock. Paletu ladíš v KEYFRAMES níže.
 ## Všechny uzly ve skupině "night_lights" dostanou set_night(0..1).
+## Počasí (autoload Weather) paletu zešedí, přidá mlhu, duhu a blesky.
 
 const SKY_SHADER := preload("res://shaders/sky.gdshader")
 
@@ -23,6 +24,10 @@ var _sky_mat: ShaderMaterial
 var _sun: DirectionalLight3D
 var _moon: DirectionalLight3D
 var _last_night := -1.0
+## Záblesk blesku (0..1), rychle doznívá.
+var _flash := 0.0
+var _flash_dir := Vector3.RIGHT
+var _rainbow := 0.0
 
 
 func _ready() -> void:
@@ -40,12 +45,16 @@ func _ready() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_exposure = 1.05
+	_env.tonemap_white = 6.0
 	_env.glow_intensity = 0.7
 	_env.glow_bloom = 0.05
 	_env.fog_enabled = true
-	_env.fog_sky_affect = 0.15
+	_env.fog_sky_affect = 0.12
+	_env.fog_aerial_perspective = 0.3
 	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.1
+	_env.adjustment_saturation = 1.04
+	_env.adjustment_contrast = 1.04
 	var world_env := WorldEnvironment.new()
 	world_env.environment = _env
 	add_child(world_env)
@@ -65,6 +74,7 @@ func _ready() -> void:
 
 	_apply_quality()
 	Settings.changed.connect(_apply_quality)
+	GameEvents.lightning.connect(_on_lightning)
 	_update(Clock.time)
 
 
@@ -76,13 +86,36 @@ func _apply_quality() -> void:
 	_sun.directional_shadow_max_distance = 120.0 if q == Settings.Quality.HIGH else 70.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_flash = maxf(_flash - delta * 2.5, 0.0)
+	# Duha: po dešti ve dne, když slunce není moc vysoko ani pod obzorem.
+	var want_rainbow := 1.0 if Weather.state == Weather.State.AFTER_RAIN \
+			and Clock.time > 7.0 and Clock.time < 18.0 else 0.0
+	_rainbow = move_toward(_rainbow, want_rainbow, delta / 20.0)
 	_update(Clock.time)
+
+
+func _on_lightning(direction: Vector3) -> void:
+	_flash_dir = direction
+	_flash = 1.0
+
+
+## Jak moc je zataženo (0..1) – sdílí i mraky.
+static func overcast() -> float:
+	return clampf(maxf(maxf(Weather.rain, Weather.storm), Weather.snow * 0.85) + Weather.fog * 0.3, 0.0, 1.0)
 
 
 func _update(t: float) -> void:
 	var p := _sample_palette(t)
 	var night := 1.0 - Clock.get_daylight()
+	var oc := overcast()
+	var fog_amount: float = Weather.fog
+	# Zataženo: paleta do šeda (v noci do tmavě modrošeda).
+	var grey := Color("a7afba").lerp(Color("2a2f4a"), night)
+	p.top = (p.top as Color).lerp(grey.darkened(0.1), oc * 0.75)
+	p.horizon = (p.horizon as Color).lerp(grey.lightened(0.1), oc * 0.75)
+	p.fog = (p.fog as Color).lerp(grey, maxf(oc, fog_amount) * 0.8)
+	p.ambient = (p.ambient as Color).lerp(grey.lightened(0.2), oc * 0.5)
 
 	# Slunce obíhá: 6:00 východ, 12:00 nahoře (ne úplně kolmo), 18:00 západ.
 	var a := (t - 6.0) / 12.0 * PI
@@ -95,7 +128,8 @@ func _update(t: float) -> void:
 	var low := 1.0 - clampf(sun_height * 3.0, 0.0, 1.0)
 	var sun_color := Color("fff2dc").lerp(Color("ffa060"), low)
 	_sun.light_color = sun_color
-	_sun.light_energy = clampf(sun_height * 2.5, 0.0, 0.9)
+	_sun.light_energy = clampf(sun_height * 2.5, 0.0, 0.9) * (1.0 - oc * 0.65)
+	_sun.shadow_opacity = 1.0 - oc * 0.6
 	_sun.visible = sun_height > -0.02
 	_moon.light_energy = clampf(to_moon.y * 2.0, 0.0, 1.0) * 0.45 * night
 	_moon.visible = _moon.light_energy > 0.01
@@ -107,11 +141,21 @@ func _update(t: float) -> void:
 	_sky_mat.set_shader_parameter("sun_dir", to_sun)
 	_sky_mat.set_shader_parameter("moon_dir", to_moon)
 	_sky_mat.set_shader_parameter("night", night)
+	_sky_mat.set_shader_parameter("overcast", oc)
+	_sky_mat.set_shader_parameter("overcast_color", grey)
+	_sky_mat.set_shader_parameter("rainbow", _rainbow * (1.0 - oc))
+	# Polární záře: jasné zimní noci (a vzácně i jindy).
+	var aurora := 1.0 if Weather.season == Weather.Season.WINTER else 0.0
+	_sky_mat.set_shader_parameter("aurora", aurora * (1.0 - oc))
+	_sky_mat.set_shader_parameter("flash", _flash * (0.6 + 0.4 * sin(_flash * 40.0)))
+	_sky_mat.set_shader_parameter("flash_dir", _flash_dir)
+	RenderingServer.global_shader_parameter_set("night_amount", night)
 
 	_env.ambient_light_color = p.ambient
-	_env.ambient_light_energy = lerpf(0.42, 0.6, night)
+	_env.ambient_light_energy = lerpf(0.42, 0.6, night) + oc * 0.12 + _flash * 0.8
 	_env.fog_light_color = p.fog
-	_env.fog_density = lerpf(0.0018, 0.0035, night)
+	_env.fog_density = lerpf(0.0011, 0.0026, night) + fog_amount * 0.011 + Weather.rain * 0.003 \
+			+ Weather.snow * 0.004
 	_env.glow_intensity = lerpf(0.5, 1.0, night)
 
 	if absf(night - _last_night) > 0.005:
@@ -137,4 +181,4 @@ func _sample_palette(t: float) -> Dictionary:
 				ambient = (k0.ambient as Color).lerp(k1.ambient, f),
 				fog = (k0.fog as Color).lerp(k1.fog, f),
 			}
-	return keyframes[0]
+	return (keyframes[0] as Dictionary).duplicate()

@@ -12,7 +12,7 @@ const GRASS_SHADER := preload("res://shaders/grass.gdshader")
 const FOLIAGE_SHADER := preload("res://shaders/foliage.gdshader")
 
 ## Velikost kusu pro stromy a kameny (m).
-const TREE_CELL := 256.0
+const TREE_CELL := 352.0
 ## Kolik stromů podle kvality (nízká, střední, vysoká).
 const TREE_COUNT := [1600, 3200, 4400]
 ## Tráva kolem kamery: počet trsů, květin a velikost "koberce" (m).
@@ -25,8 +25,11 @@ enum Kind { FIR, ROUND, BIRCH, POPLAR, PINE, BUSH, ROCK, LAVENDER, SUNFLOWER, HA
 const KIND_NAMES := ["Firs", "RoundTrees", "Birches", "Poplars", "Pines", "Bushes", "Rocks",
 		"Lavender", "Sunflowers", "HayBales"]
 ## Dohled (m) a stíny pro každý druh.
-const KIND_RANGE := [560.0, 520.0, 460.0, 560.0, 560.0, 240.0, 320.0, 220.0, 200.0, 300.0]
+const KIND_RANGE := [560.0, 520.0, 460.0, 560.0, 560.0, 240.0, 320.0, 170.0, 170.0, 300.0]
 const KIND_SHADOW := [true, true, true, true, true, false, false, false, false, true]
+## Do jaké vzdálenosti se kreslí detailní model; dál jednodušší (LOD).
+## Šetří trojúhelníky na slabé grafice. 0 = druh nemá zjednodušený model.
+const KIND_LOD := [90.0, 90.0, 80.0, 90.0, 90.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 ## Pravděpodobnost druhu stromu v biomu: [les, pole, vrchovina, louka].
 const BIOME_TREES := {
@@ -171,17 +174,19 @@ class MeshBuilder:
 		return mesh
 
 
-static func _cyl(bottom: float, top: float, height: float, segments := 7) -> CylinderMesh:
+static func _cyl(bottom: float, top: float, height: float, segments := 7, caps := true) -> CylinderMesh:
 	var c := CylinderMesh.new()
 	c.bottom_radius = bottom
 	c.top_radius = top
 	c.height = height
 	c.radial_segments = segments
-	c.rings = 1
+	c.rings = 0
+	c.cap_top = caps and top > 0.0
+	c.cap_bottom = caps
 	return c
 
 
-static func _ball(radius: float, squash := 0.85, segments := 9, rings := 6) -> SphereMesh:
+static func _ball(radius: float, squash := 0.85, segments := 8, rings := 5) -> SphereMesh:
 	var s := SphereMesh.new()
 	s.radius = radius
 	s.height = radius * 2.0 * squash
@@ -194,11 +199,34 @@ static func _at(pos: Vector3, rot := Vector3.ZERO, scale := Vector3.ONE) -> Tran
 	return Transform3D(Basis.from_euler(rot).scaled(scale), pos)
 
 
+## Zjednodušený model pro velkou vzdálenost (stejný obrys, málo trojúhelníků).
+func _make_lod_mesh(kind: int) -> ArrayMesh:
+	var mb := MeshBuilder.new()
+	match kind:
+		Kind.FIR:
+			mb.add(_cyl(0.28, 0.16, 1.6, 4, false), _at(Vector3(0, 0.8, 0)), 0.0)
+			mb.add(_cyl(2.2, 0.05, 3.0, 6), _at(Vector3(0, 2.0, 0)), 1.0, 0.25, 0.8)
+			mb.add(_cyl(1.5, 0.05, 2.6, 6), _at(Vector3(0, 3.6, 0)), 1.0, 0.4, 0.9)
+			mb.add(_cyl(0.8, 0.02, 2.0, 5), _at(Vector3(0, 5.1, 0)), 1.0, 0.55, 1.0)
+		Kind.ROUND:
+			mb.add(_cyl(0.3, 0.17, 2.6, 4, false), _at(Vector3(0, 1.3, 0)), 0.0)
+			mb.add(_ball(2.1, 0.9, 7, 4), _at(Vector3(0, 3.8, 0)), 1.0, 0.15, 1.0)
+		Kind.BIRCH:
+			mb.add(_cyl(0.16, 0.08, 4.6, 4, false), _at(Vector3(0, 2.3, 0)), 0.0, 0.7, 1.0)
+			mb.add(_ball(1.1, 1.6, 6, 4), _at(Vector3(0, 4.4, 0)), 1.0, 0.2, 1.0)
+		Kind.POPLAR:
+			mb.add(_ball(1.1, 3.6, 6, 5), _at(Vector3(0, 4.4, 0)), 1.0, 0.15, 1.0)
+		Kind.PINE:
+			mb.add(_cyl(0.24, 0.12, 5.0, 4, false), _at(Vector3(0, 2.5, 0)), 0.0, 0.5, 1.0)
+			mb.add(_ball(1.8, 0.6, 7, 4), _at(Vector3(0, 5.4, 0)), 1.0, 0.2, 1.0)
+	return mb.commit()
+
+
 func _make_mesh(kind: int) -> ArrayMesh:
 	var mb := MeshBuilder.new()
 	match kind:
 		Kind.FIR:
-			mb.add(_cyl(0.28, 0.16, 1.6, 6), _at(Vector3(0, 0.8, 0)), 0.0)
+			mb.add(_cyl(0.28, 0.16, 1.6, 6, false), _at(Vector3(0, 0.8, 0)), 0.0)
 			# Patra větví: každé trochu povislé, nahoru menší.
 			var tiers := [[2.3, 2.2, 1.3], [1.9, 2.0, 2.5], [1.5, 1.8, 3.6], [1.05, 1.6, 4.6], [0.6, 1.3, 5.5]]
 			for i in tiers.size():
@@ -206,24 +234,24 @@ func _make_mesh(kind: int) -> ArrayMesh:
 				mb.add(_cyl(tr[0], 0.05, tr[1], 8), _at(Vector3(0, tr[2], 0), Vector3(0, i * 0.4, 0)),
 						1.0, 0.25 + i * 0.1, 0.75 + i * 0.06)
 		Kind.ROUND:
-			mb.add(_cyl(0.3, 0.17, 2.6, 6), _at(Vector3(0, 1.3, 0)), 0.0)
-			mb.add(_cyl(0.12, 0.06, 1.3, 5), _at(Vector3(0.45, 2.5, 0), Vector3(0, 0, -0.7)), 0.0)
-			mb.add(_cyl(0.1, 0.05, 1.1, 5), _at(Vector3(-0.35, 2.6, 0.2), Vector3(0.3, 0, 0.8)), 0.0)
+			mb.add(_cyl(0.3, 0.17, 2.6, 6, false), _at(Vector3(0, 1.3, 0)), 0.0)
+			mb.add(_cyl(0.12, 0.06, 1.3, 5, false), _at(Vector3(0.45, 2.5, 0), Vector3(0, 0, -0.7)), 0.0)
+			mb.add(_cyl(0.1, 0.05, 1.1, 5, false), _at(Vector3(-0.35, 2.6, 0.2), Vector3(0.3, 0, 0.8)), 0.0)
 			for b in [[1.75, Vector3(0, 3.7, 0)], [1.3, Vector3(1.15, 3.2, 0.35)],
 					[1.25, Vector3(-1.0, 3.3, -0.5)], [1.15, Vector3(0.2, 4.7, 0.1)],
 					[1.0, Vector3(-0.3, 3.4, 1.1)], [0.95, Vector3(0.5, 3.0, -1.0)]]:
 				mb.add(_ball(b[0]), _at(b[1]), 1.0, 0.15, 1.0, 0.25)
 		Kind.BIRCH:
-			mb.add(_cyl(0.16, 0.08, 4.6, 6), _at(Vector3(0, 2.3, 0)), 0.0, 0.7, 1.0)
+			mb.add(_cyl(0.16, 0.08, 4.6, 6, false), _at(Vector3(0, 2.3, 0)), 0.0, 0.7, 1.0)
 			for b in [[1.0, Vector3(0, 4.4, 0), 1.5], [0.85, Vector3(0.45, 3.7, 0.2), 1.3],
 					[0.8, Vector3(-0.4, 3.9, -0.25), 1.3], [0.7, Vector3(0.05, 5.3, 0.05), 1.2]]:
 				mb.add(_ball(b[0], b[2]), _at(b[1]), 1.0, 0.2, 1.0, 0.18)
 		Kind.POPLAR:
-			mb.add(_cyl(0.22, 0.12, 1.4, 6), _at(Vector3(0, 0.7, 0)), 0.0)
+			mb.add(_cyl(0.22, 0.12, 1.4, 6, false), _at(Vector3(0, 0.7, 0)), 0.0)
 			mb.add(_ball(1.1, 3.4, 9, 8), _at(Vector3(0, 4.6, 0)), 1.0, 0.15, 1.0, 0.18)
 			mb.add(_ball(0.75, 2.6, 8, 6), _at(Vector3(0.25, 3.4, 0.2)), 1.0, 0.1, 0.8, 0.15)
 		Kind.PINE:
-			mb.add(_cyl(0.24, 0.12, 5.0, 6), _at(Vector3(0, 2.5, 0)), 0.0, 0.5, 1.0)
+			mb.add(_cyl(0.24, 0.12, 5.0, 6, false), _at(Vector3(0, 2.5, 0)), 0.0, 0.5, 1.0)
 			for b in [[1.5, Vector3(0, 5.4, 0)], [1.1, Vector3(1.0, 4.7, 0.3)],
 					[1.0, Vector3(-0.9, 4.9, -0.4)], [0.8, Vector3(0.1, 6.2, 0.1)]]:
 				mb.add(_ball(b[0], 0.55), _at(b[1]), 1.0, 0.2, 1.0, 0.2)
@@ -235,17 +263,18 @@ func _make_mesh(kind: int) -> ArrayMesh:
 			mb.add(_ball(0.8, 0.75, 7, 4), _at(Vector3(0, 0.2, 0)), 1.0, 0.45, 1.0, 0.35)
 			mb.add(_ball(0.5, 0.7, 6, 4), _at(Vector3(0.7, 0.1, 0.3)), 1.0, 0.45, 1.0, 0.25)
 		Kind.LAVENDER:
-			for i in 7:
-				var a := i * TAU / 7.0
-				var r := 0.18 if i > 0 else 0.0
-				var p := Vector3(cos(a) * r, 0.0, sin(a) * r)
-				mb.add(_cyl(0.025, 0.02, 0.45, 4), _at(p + Vector3(0, 0.22, 0), Vector3(sin(a) * 0.2, 0, cos(a) * 0.2)), 0.0)
-				mb.add(_ball(0.07, 2.4, 5, 3), _at(p * 1.3 + Vector3(0, 0.55, 0)), 1.0, 0.4, 1.0)
+			# Trs stonků: dole zelený, nahoře fialový klas (málo trojúhelníků).
+			for i in 4:
+				var ang := i * TAU / 4.0 + 0.4
+				var p := Vector3(cos(ang), 0.0, sin(ang)) * 0.12
+				var tilt := Vector3(sin(ang) * 0.3, 0, -cos(ang) * 0.3)
+				mb.add(_cyl(0.05, 0.03, 0.42, 3, false), _at(p + Vector3(0, 0.2, 0), tilt), 0.0)
+				mb.add(_cyl(0.07, 0.0, 0.32, 4, false), _at(p * 1.9 + Vector3(0, 0.55, 0), tilt), 1.0, 0.5, 1.0)
 		Kind.SUNFLOWER:
-			mb.add(_cyl(0.035, 0.025, 1.5, 5), _at(Vector3(0, 0.75, 0)), 0.0)
+			mb.add(_cyl(0.035, 0.025, 1.5, 4, false), _at(Vector3(0, 0.75, 0)), 0.0)
 			mb.add(_ball(0.16, 0.15, 6, 2), _at(Vector3(0.15, 0.8, 0), Vector3(0, 0, -0.4)), 0.0)
-			mb.add(_cyl(0.3, 0.3, 0.04, 12), _at(Vector3(0, 1.55, 0.06), Vector3(1.2, 0, 0)), 1.0, 1.0, 1.0)
-			mb.add(_cyl(0.13, 0.13, 0.07, 10), _at(Vector3(0, 1.56, 0.09), Vector3(1.2, 0, 0)), 1.0, 0.12, 0.12)
+			mb.add(_cyl(0.3, 0.3, 0.04, 8), _at(Vector3(0, 1.55, 0.06), Vector3(1.2, 0, 0)), 1.0, 1.0, 1.0)
+			mb.add(_cyl(0.13, 0.13, 0.07, 6, false), _at(Vector3(0, 1.56, 0.09), Vector3(1.2, 0, 0)), 1.0, 0.12, 0.12)
 		Kind.HAY:
 			mb.add(_cyl(0.65, 0.65, 1.2, 14), _at(Vector3(0, 0.62, 0), Vector3(0, 0, PI * 0.5)), 1.0, 0.55, 1.0)
 	return mb.commit()
@@ -256,7 +285,9 @@ func _kind_material(kind: int) -> ShaderMaterial:
 		Kind.FIR:
 			return _foliage_material(Color("5a3d2c"), false, 0.6)
 		Kind.ROUND:
-			return _foliage_material(Color("7a5236"), true, 1.0)
+			var m := _foliage_material(Color("7a5236"), true, 1.0)
+			m.set_shader_parameter("can_bloom", true)
+			return m
 		Kind.BIRCH:
 			return _foliage_material(Color("ebe6da"), true, 1.2)
 		Kind.POPLAR:
@@ -278,13 +309,25 @@ func _build_multimeshes(bufs: Dictionary) -> void:
 	var meshes := {}
 	var mats := {}
 	var shadows: bool = Settings.quality != Settings.Quality.LOW
+	var lods := {}
 	for key: Vector3i in bufs:
 		var kind := key.x
 		if not meshes.has(kind):
 			meshes[kind] = _make_mesh(kind)
 			mats[kind] = _kind_material(kind)
-		_add_mm("%s_%d_%d" % [KIND_NAMES[kind], key.y, key.z], meshes[kind], bufs[key], mats[kind],
-				KIND_RANGE[kind], shadows and KIND_SHADOW[kind])
+			if KIND_LOD[kind] > 0.0:
+				lods[kind] = _make_lod_mesh(kind)
+		var node_name := "%s_%d_%d" % [KIND_NAMES[kind], key.y, key.z]
+		var lod: float = KIND_LOD[kind]
+		var near := _add_mm(node_name, meshes[kind], bufs[key], mats[kind],
+				lod if lod > 0.0 else KIND_RANGE[kind], shadows and KIND_SHADOW[kind])
+		if lod > 0.0 and near:
+			# Detail blízko, jednoduchý model dál – plynule se prolnou.
+			near.visibility_range_end_margin = 10.0
+			var far := _add_mm(node_name + "_far", lods[kind], bufs[key], mats[kind],
+					KIND_RANGE[kind], false)
+			far.visibility_range_begin = lod
+			far.visibility_range_begin_margin = 10.0
 
 
 # --- Stromy ------------------------------------------------------------------------
@@ -404,7 +447,7 @@ func _place_rocks(rng: RandomNumberGenerator, count: int, bufs: Dictionary) -> v
 func _place_fields(rng: RandomNumberGenerator, bufs: Dictionary, quality: int) -> void:
 	var world := _world
 	var half: float = world.terrain_half_size
-	var max_fields: int = [10, 16, 20][quality]
+	var max_fields: int = [8, 12, 16][quality]
 	var made := 0
 	var tries := 0
 	while made < max_fields and tries < 600:
@@ -427,7 +470,7 @@ func _place_fields(rng: RandomNumberGenerator, bufs: Dictionary, quality: int) -
 		var length := rng.randf_range(30.0, 55.0)
 		var rows := rng.randi_range(7, 12)
 		var row_gap := 1.8 if kind == Kind.LAVENDER else 1.4
-		var step := 0.9 if kind == Kind.LAVENDER else 0.75
+		var step := 1.0 if kind == Kind.LAVENDER else 0.9
 		if quality == Settings.Quality.LOW:
 			step *= 1.5
 		for r in rows:

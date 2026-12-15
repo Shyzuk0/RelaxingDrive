@@ -14,6 +14,8 @@ extends Node3D
 const MeshKit := preload("res://scripts/util/mesh_kit.gd")
 const Vegetation := preload("res://scripts/world/vegetation.gd")
 const Clouds := preload("res://scripts/world/clouds.gd")
+const WeatherFx := preload("res://scripts/world/weather_fx.gd")
+const Scenery := preload("res://scripts/world/scenery.gd")
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
@@ -97,10 +99,19 @@ func _ready() -> void:
 	veg.set_script(Vegetation)
 	add_child(veg)
 	veg.build(self)
+	var scenery := Node3D.new()
+	scenery.name = "Scenery"
+	scenery.set_script(Scenery)
+	add_child(scenery)
+	scenery.build(self)
 	var clouds := Node3D.new()
 	clouds.name = "Clouds"
 	clouds.set_script(Clouds)
 	add_child(clouds)
+	var fx := Node3D.new()
+	fx.name = "WeatherFx"
+	fx.set_script(WeatherFx)
+	add_child(fx)
 	print("Svět vygenerován za %d ms" % (Time.get_ticks_msec() - t0))
 
 
@@ -472,7 +483,7 @@ func _road_mat(kind: String) -> ShaderMaterial:
 	if _road_mats.has(kind):
 		return _road_mats[kind]
 	var spec: Array = {
-		"asphalt": [Color("4d5160"), 0.18, 1.0],
+		"asphalt": [Color("4d5160"), 0.04, 1.0],
 		"shoulder": [Color("bfae86"), 0.85, 0.6],
 		"edge": [Color("ece6d6"), 0.1, 0.8],
 		"center": [Color("f0cc72"), 0.05, 0.8],
@@ -573,7 +584,7 @@ func _build_lake() -> void:
 
 func _place_lamps() -> void:
 	_lamp_material = MeshKit.unique_mat(Color("ffd59a"), 0.2)
-	var pole_color := Color("2f3d3a")
+	var lamp_mesh := _lamp_mesh(MeshKit.mat(Color("2f3d3a")))
 	var n := road_points.size()
 	var since_last := lamp_spacing * 0.5  # první lampa ne přímo u příjezdové cesty
 	for i in n:
@@ -590,16 +601,10 @@ func _place_lamps() -> void:
 		# Rameno lampy míří nad silnici.
 		lamp.basis = Basis.looking_at(-right, Vector3.UP)
 		add_child(lamp)
-		# Stará litinová lampa: sloupek s patkou, zahnuté rameno a lucerna.
-		MeshKit.cylinder(lamp, 0.2, 0.5, Vector3(0, 0.25, 0), pole_color, 0.12, 8)
-		MeshKit.cylinder(lamp, 0.07, 4.4, Vector3(0, 2.6, 0), pole_color, 0.05, 6)
-		MeshKit.sphere(lamp, 0.1, Vector3(0, 4.82, 0), pole_color)
-		MeshKit.box(lamp, Vector3(0.06, 0.06, 1.0), Vector3(0, 4.75, -0.5), pole_color)
-		MeshKit.box(lamp, Vector3(0.05, 0.5, 0.05), Vector3(0, 4.55, -0.18), pole_color).rotation.x = -0.8
-		MeshKit.cylinder(lamp, 0.03, 0.2, Vector3(0, 4.62, -1.0), pole_color, 0.03, 6)
-		MeshKit.cylinder(lamp, 0.26, 0.12, Vector3(0, 4.48, -1.0), pole_color, 0.08, 8)
-		MeshKit.cylinder(lamp, 0.15, 0.36, Vector3(0, 4.25, -1.0), Color.WHITE, 0.2, 8, _lamp_material)
-		MeshKit.cylinder(lamp, 0.12, 0.06, Vector3(0, 4.05, -1.0), pole_color, 0.15, 8)
+		var mi := MeshInstance3D.new()
+		mi.mesh = lamp_mesh
+		mi.visibility_range_end = 320.0
+		lamp.add_child(mi)
 		var light := OmniLight3D.new()
 		light.position = Vector3(0, 4.1, -1.0)
 		light.omni_range = 15.0
@@ -611,10 +616,51 @@ func _place_lamps() -> void:
 		_lamp_lights.append(light)
 
 
+## Stará litinová lampa (sloupek s patkou, zahnuté rameno a lucerna) jako jeden
+## mesh se dvěma povrchy (kov a svítící sklo) = 2 draw cally na lampu.
+func _lamp_mesh(metal: Material) -> ArrayMesh:
+	var parts := [
+		[_lamp_cyl(0.2, 0.12, 0.5, 8), Vector3(0, 0.25, 0), 0.0],
+		[_lamp_cyl(0.07, 0.05, 4.4, 6), Vector3(0, 2.6, 0), 0.0],
+		[_lamp_cyl(0.1, 0.0, 0.2, 6), Vector3(0, 4.9, 0), 0.0],
+		[_lamp_box(Vector3(0.06, 0.06, 1.0)), Vector3(0, 4.75, -0.5), 0.0],
+		[_lamp_box(Vector3(0.05, 0.5, 0.05)), Vector3(0, 4.55, -0.18), -0.8],
+		[_lamp_cyl(0.03, 0.03, 0.2, 6), Vector3(0, 4.62, -1.0), 0.0],
+		[_lamp_cyl(0.26, 0.08, 0.12, 8), Vector3(0, 4.48, -1.0), 0.0],
+		[_lamp_cyl(0.12, 0.15, 0.06, 8), Vector3(0, 4.05, -1.0), 0.0],
+	]
+	var st := SurfaceTool.new()
+	for part: Array in parts:
+		st.append_from(part[0], 0, Transform3D(Basis(Vector3.RIGHT, part[2]), part[1]))
+	var mesh := st.commit()
+	mesh.surface_set_material(0, metal)
+	var glass := SurfaceTool.new()
+	glass.append_from(_lamp_cyl(0.15, 0.2, 0.36, 8), 0, Transform3D(Basis.IDENTITY, Vector3(0, 4.25, -1.0)))
+	glass.commit(mesh)
+	mesh.surface_set_material(1, _lamp_material)
+	return mesh
+
+
+static func _lamp_cyl(bottom: float, top: float, height: float, segments: int) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.bottom_radius = bottom
+	c.top_radius = top
+	c.height = height
+	c.radial_segments = segments
+	c.rings = 0
+	return c
+
+
+static func _lamp_box(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+
 ## Volá DayNightCycle přes skupinu "night_lights".
 func set_night(night: float) -> void:
 	for l in _lamp_lights:
 		l.light_energy = night * 2.4
 		l.visible = night > 0.05
-	_lamp_material.emission_energy_multiplier = 0.2 + night * 5.0
+	_lamp_material.emission_energy_multiplier = 0.2 + night * 2.2
 	_water_material.set_shader_parameter("night", night)

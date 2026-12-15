@@ -24,8 +24,8 @@ void fragment() {
 	float wet = wetness * wet_amount;
 	// Kaluže: mokré skvrny jsou ještě tmavší a hladší.
 	float puddle = smoothstep(0.55, 0.7, n) * wet;
-	c *= 1.0 - wet * 0.35 - puddle * 0.2;
-	float snow = snow_cover * snow_amount * smoothstep(0.3, 0.6, n2 + 0.2);
+	c *= 1.0 - wet * 0.3 - puddle * 0.12;
+	float snow = snow_cover * snow_amount * smoothstep(0.25, 0.45, n2 + 0.15 * snow_amount);
 	c = mix(c, srgb(vec3(0.9, 0.93, 0.97)), snow);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.92, 0.12, clamp(wet + puddle, 0.0, 1.0));

@@ -14,6 +14,8 @@ uniform bool seasonal = true;
 // Ohýbá se ve větru (stromy ano, kameny ne)?
 uniform float sway = 1.0;
 uniform float rim_strength = 0.35;
+// Může na jaře rozkvést?
+uniform bool can_bloom = false;
 
 varying float part;
 varying float shade;
@@ -45,7 +47,7 @@ vec3 season_leaf(vec3 c) {
 			: (seed < 0.88 ? srgb(vec3(0.93, 0.76, 0.30)) : c));
 	c = mix(c, fall, autumn);
 	// Jaro: některé stromy rozkvetou růžově nebo bíle.
-	float bloom = blossom * step(seed, 0.3);
+	float bloom = can_bloom ? blossom * step(seed, 0.3) : 0.0;
 	c = mix(c, seed < 0.15 ? srgb(vec3(0.97, 0.75, 0.83)) : srgb(vec3(0.98, 0.95, 0.93)), bloom);
 	return c;
 }

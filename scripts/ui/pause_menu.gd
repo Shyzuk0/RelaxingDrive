@@ -78,6 +78,7 @@ func _build() -> void:
 			func(v: float) -> void: Settings.set_mouse_sensitivity(v))
 	_slider(box, "Délka dne (minuty)", Settings.day_length_minutes, 5.0, 60.0,
 			func(v: float) -> void: Settings.set_day_length(v))
+	_weather_options(box)
 
 	var hud := CheckBox.new()
 	hud.text = "Zobrazit HUD (klávesa H)"
@@ -94,6 +95,34 @@ func _build() -> void:
 
 	var quit := _button(box, "Ukončit hru")
 	quit.pressed.connect(func() -> void: get_tree().quit())
+
+
+## Počasí a roční období: "Samo" = mění se samo, jinak se zamkne na vybraném.
+func _weather_options(box: Control) -> void:
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var weather := OptionButton.new()
+	weather.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	weather.add_item("Počasí: samo", 0)
+	for i in Weather.STATE_NAMES.size():
+		weather.add_item("Počasí: " + Weather.STATE_NAMES[i], i + 1)
+	weather.item_selected.connect(func(i: int) -> void:
+		Weather.locked = i > 0
+		if i > 0:
+			Weather.set_weather(i - 1))
+	row.add_child(weather)
+	var season := OptionButton.new()
+	season.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	season.add_item("Období: samo", 0)
+	for i in Weather.SEASON_NAMES.size():
+		season.add_item("Období: " + Weather.SEASON_NAMES[i], i + 1)
+	season.item_selected.connect(func(i: int) -> void:
+		if i > 0:
+			Weather.set_season(i - 1)
+			Weather.locked = true
+		else:
+			Weather.locked = weather.selected > 0)
+	row.add_child(season)
 
 
 func _button(parent: Control, text: String) -> Button:
