@@ -101,6 +101,7 @@ var cockpit_camera: Camera3D
 
 
 func _ready() -> void:
+	add_to_group("player_cars")
 	# Výchozí tlumení z projektu (0.1) by auto brzdilo jako kotva (~3 kN při 90 km/h)
 	# a vyšší převody by nešly použít. Odpor řeší air_drag a rolling_resistance.
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE

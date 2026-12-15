@@ -25,7 +25,9 @@ const CHROME := Color("d6d8dc")
 const RUBBER := Color("26262b")
 
 
-static func build(car: Node3D, visual: Node3D, body_color: Color, style: int) -> Dictionary:
+## `simple` = auto do provozu: bez interiéru, reflektorů (světel), stěračů
+## a VehicleWheel3D – kola jsou obyčejné uzly v out.wheels.
+static func build(car: Node3D, visual: Node3D, body_color: Color, style: int, simple := false) -> Dictionary:
 	var out := {}
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = body_color
@@ -141,6 +143,14 @@ static func build(car: Node3D, visual: Node3D, body_color: Color, style: int) ->
 		MeshKit.box(visual, Vector3(0.26, 0.06, 0.05), Vector3(x, 0.74, rear_end + 0.01), Color.WHITE, reverse_mat)
 		MeshKit.box(visual, Vector3(0.1, 0.16, 0.05), Vector3(x * 1.2, 0.86, rear_end + 0.04), Color.ORANGE,
 				turn_mats["left" if x > 0.0 else "right"])
+	if simple:
+		# Místo interiéru jen tmavé sedačky, ať auto není skrz okna prázdné.
+		MeshKit.box(visual, Vector3(1.5, 0.08, 2.4), Vector3(0, 0.6, -0.35), INTERIOR_DARK, _mat(INTERIOR_DARK, 1.0))
+		for sz in [-0.5, -1.2]:
+			MeshKit.box(visual, Vector3(1.4, 0.55, 0.14), Vector3(0, 0.95, sz), FABRIC, _mat(FABRIC, 1.0))
+		MeshKit.box(visual, Vector3(1.5, 0.2, 0.3), Vector3(0, 0.92, 0.62), INTERIOR, _mat(INTERIOR, 0.8))
+		out.wheels = _build_simple_wheels(visual)
+		return out
 	var brake_light := OmniLight3D.new()
 	brake_light.position = Vector3(0, 0.85, rear_end - 0.4)
 	brake_light.light_color = Color("ff3a2a")
@@ -377,6 +387,22 @@ static func _build_interior(car: Node3D, visual: Node3D, out: Dictionary) -> voi
 	seat.name = "PassengerSeat"
 	seat.position = PASSENGER_SEAT
 	car.add_child(seat)
+
+
+## Kola pro auto v provozu (bez fyziky). Střed kola ve výšce 0.28 nad počátkem.
+static func _build_simple_wheels(visual: Node3D) -> Array[Node3D]:
+	var tire_mat := _mat(RUBBER, 0.95)
+	var cap_mat := _mat(CREAM, 0.4)
+	var wheels: Array[Node3D] = []
+	for p in [Vector3(0.85, 0.28, 1.35), Vector3(-0.85, 0.28, 1.35), Vector3(0.85, 0.28, -1.3), Vector3(-0.85, 0.28, -1.3)]:
+		var w := Node3D.new()
+		w.position = p
+		visual.add_child(w)
+		var tire := MeshKit.cylinder(w, 0.38, 0.24, Vector3.ZERO, RUBBER, -1.0, 14, tire_mat)
+		tire.rotation.z = PI / 2.0
+		MeshKit.cylinder(tire, 0.23, 0.26, Vector3.ZERO, CREAM, -1.0, 12, cap_mat)
+		wheels.append(w)
+	return wheels
 
 
 static func _build_wheels(car: Node3D) -> void:

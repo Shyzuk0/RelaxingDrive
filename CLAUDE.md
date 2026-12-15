@@ -118,6 +118,9 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
 - Bez spojky to při řazení skřípe a nezařadí. Na moc nízký převod (nad 115 % omezovače) to nepustí.
 - Auto má `linear_damp = 0` (výchozí tlumení projektu brzdilo ~3 kN); odpor = `air_drag` + `rolling_resistance`. Motor chcípne při zastavení v převodu;
   znovu naskočí po sešlápnutí spojky (nebo v neutrálu).
+- Provoz: `traffic.gd` (uzel Traffic v main.tscn) – auta jedou po `world.road_points` v pravém pruhu,
+  bez fyziky (AnimatableBody3D), zpomalí za autem/hráčem; počet podle kvality. Hráčova auta jsou ve skupině `player_cars`.
+  `CarModel.build(..., simple = true)` = lehký model bez interiéru a světel.
 - Marker `PassengerSeat` = místo na sedadle spolujezdce (deník). V kabině paprsek z očí
   řidiče najde Interactable a E ho použije (jinak E = další stanice).
 
