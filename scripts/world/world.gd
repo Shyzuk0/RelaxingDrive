@@ -18,6 +18,7 @@ const WeatherFx := preload("res://scripts/world/weather_fx.gd")
 const Scenery := preload("res://scripts/world/scenery.gd")
 const GasStation := preload("res://scripts/world/gas_station.gd")
 const ValleyMist := preload("res://scripts/world/valley_mist.gd")
+const LookoutTower := preload("res://scripts/world/lookout_tower.gd")
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
@@ -43,6 +44,11 @@ const LAKE_RADIUS := 42.0
 ## Do jaké vzdálenosti od silnice se vzdálenost počítá přesně (m).
 const EXACT_ROAD_RANGE := 70.0
 const WATER_Y := -0.7
+## Kopec s rozhlednou: poloměr a výška (hladký "zvon", serpentiny po jeho svahu).
+const HILL_RADIUS := 190.0
+const HILL_HEIGHT := 30.0
+## Kolem jakého úhlu smyčky hledat odbočku (vrchovina je kolem 3.15).
+const BRANCH_ANGLE := 3.15
 
 @export var world_seed := 2026
 
@@ -68,6 +74,11 @@ var lake_center := Vector2.ZERO
 ## Benzínka u silnice: počátek = střed plochy u kraje silnice, +Z = od silnice,
 ## +X = podél silnice. Terén kolem je srovnaný.
 var gas_station_site := Transform3D.IDENTITY
+## Odbočka do hor: serpentiny na kopec s rozhlednou (otevřená cesta, y = výška asfaltu).
+var branch_points := PackedVector3Array()
+## Rozhledna na vrcholu kopce (+Z = směrem, odkud přijíždí silnice).
+var lookout_site := Transform3D.IDENTITY
+var _hill_center := Vector2(1e6, 1e6)
 ## Srovnaná místa (stavby): [Vector2 střed, poloměr rovné plochy].
 var _flat_sites: Array = []
 ## Příjezdová cesta: [začátek u domu, konec u silnice] v rovině XZ.
@@ -85,6 +96,8 @@ var _water_material: ShaderMaterial
 var _side := 0
 var _heights := PackedFloat32Array()
 var _road_dist := PackedFloat32Array()
+## Výška nejbližší silnice (odbočka do hor stoupá; smyčka je v ROAD_Y).
+var _road_y := PackedFloat32Array()
 ## Váhy biomů v mřížce: r = les, g = pole, b = vrchovina, a = louka.
 var _biome := PackedColorArray()
 var _noise_tex: NoiseTexture2D
@@ -97,6 +110,7 @@ func _ready() -> void:
 	_setup_noise()
 	_build_road_points()
 	_compute_sites()
+	_compute_branch()
 	_compute_grid()
 	_build_terrain()
 	_build_terrain_collision()
@@ -118,6 +132,14 @@ func _ready() -> void:
 	station.set_script(GasStation)
 	add_child(station)
 	station.build(gas_station_site)
+	if not branch_points.is_empty():
+		# Postavit přesně na terén (mřížka terénu je po 8 m, vrchol se trochu zaobluje).
+		lookout_site.origin.y = height_at(lookout_site.origin.x, lookout_site.origin.z)
+		var tower := Node3D.new()
+		tower.set_script(LookoutTower)
+		add_child(tower)
+		tower.build(lookout_site)
+		_build_branch_sign()
 	var mist := Node3D.new()
 	mist.set_script(ValleyMist)
 	add_child(mist)
@@ -209,7 +231,8 @@ func biome_at(x: float, z: float) -> String:
 	return ["meadow", "forest", "field", "mountain"][biome_id_at(x, z)]
 
 
-func _height_formula(x: float, z: float, d_road: float, bw := Color(0, 0, 0, 1)) -> float:
+func _height_formula(x: float, z: float, d_road: float, bw := Color(0, 0, 0, 1),
+		road_y := ROAD_Y) -> float:
 	var n := _hill_noise.get_noise_2d(x, z) * 0.5 + 0.5
 	var hills: float = bw.a * BIOME_HILLS[0] + bw.r * BIOME_HILLS[1] + bw.g * BIOME_HILLS[2] \
 			+ bw.b * BIOME_HILLS[3]
@@ -227,6 +250,12 @@ func _height_formula(x: float, z: float, d_road: float, bw := Color(0, 0, 0, 1))
 		flat *= smoothstep(r, r * 1.9, ds)
 		in_site = maxf(in_site, 1.0 - smoothstep(r, r * 1.2, ds))
 	h *= flat
+	# Kopec s rozhlednou má být nejvyšší v okolí: přírodní kopce kolem něj ztlumíme.
+	var r_hill := Vector2(x, z).distance_to(_hill_center)
+	h *= lerpf(0.25, 1.0, smoothstep(HILL_RADIUS * 0.6, HILL_RADIUS * 1.3, r_hill))
+	h += hill_at(x, z)
+	# U silnice terén převezme její výšku (odbočka do hor stoupá), ať asfalt nezapadne do svahu.
+	h = lerpf(h, road_y - ROAD_Y, 1.0 - smoothstep(road_width * 0.5 + 3.0, road_width * 0.5 + 12.0, d_road))
 	# Pod silnicí terén propadneme, ať se s ní nikdy nepere o hloubku.
 	# U staveb (benzínka) jen pod asfaltem a krajnicí, ať betonová plocha nevisí nad dírou.
 	var sink := 1.0 - smoothstep(road_width * 0.5 + 2.0, 10.0, d_road)
@@ -379,10 +408,153 @@ func _compute_sites() -> void:
 	_flat_sites.append([Vector2(origin.x, origin.z) + Vector2(right.x, right.z) * 11.0, 24.0])
 
 
+## Výška kopce s rozhlednou v bodě (hladký zvon, mimo kopec 0).
+func hill_at(x: float, z: float) -> float:
+	var r := Vector2(x, z).distance_to(_hill_center) / HILL_RADIUS
+	if r >= 1.0:
+		return 0.0
+	return HILL_HEIGHT * 0.5 * (1.0 + cos(PI * r))
+
+
+## Odbočka ze smyčky do vrchoviny: serpentiny po svahu kopce až k rozhledně.
+## Výška silnice = výška kopce, takže terén a silnice k sobě sedí samy.
+func _compute_branch() -> void:
+	var n := road_points.size()
+	# Ve vrchovině najdi místo, kde se smyčka nejvíc stáčí dovnitř – odtud se
+	# smyčka od kopce vzdaluje a serpentiny se jí nedotknou.
+	var ji := 0
+	var best := INF
+	for k in 41:
+		var ang := BRANCH_ANGLE + lerpf(-0.45, 0.45, k / 40.0)
+		var idx := int(round(fposmod(ang, TAU) / TAU * n)) % n
+		var rr := Vector2(road_points[idx].x, road_points[idx].z).length()
+		if rr < best:
+			best = rr
+			ji = idx
+	var jp := road_points[ji]
+	var j2 := Vector2(jp.x, jp.z)
+	var inward := -j2.normalized()  # dovnitř smyčky
+	_hill_center = j2 + inward * (HILL_RADIUS + 55.0)
+	# Serpentiny nesmí křížit smyčku: když se k ní přiblíží, zmenšíme je.
+	var scale := 1.0
+	var coarse: Array[Vector2] = []
+	for _try in 8:
+		coarse = _branch_coarse(j2, inward, scale)
+		var ok := true
+		for i in range(2, coarse.size()):
+			if distance_to_road(coarse[i].x, coarse[i].y) < 40.0:
+				ok = false
+				break
+		if ok:
+			break
+		scale *= 0.9
+	# Zaoblení zatáček (Chaikin), první a poslední bod zůstanou.
+	for _it in 4:
+		var sm: Array[Vector2] = [coarse[0]]
+		for i in coarse.size() - 1:
+			var a: Vector2 = coarse[i]
+			var b: Vector2 = coarse[i + 1]
+			if i > 0:
+				sm.append(a.lerp(b, 0.25))
+			if i < coarse.size() - 2:
+				sm.append(a.lerp(b, 0.75))
+		sm.append(coarse[coarse.size() - 1])
+		coarse = sm
+	# Rovnoměrné vzorky po ~4 m, výška podle kopce.
+	var pts := PackedVector3Array()
+	var acc := 0.0
+	pts.append(Vector3(coarse[0].x, ROAD_Y + 0.004, coarse[0].y))
+	for i in range(1, coarse.size()):
+		var a: Vector2 = coarse[i - 1]
+		var b: Vector2 = coarse[i]
+		var seg := a.distance_to(b)
+		var d := 4.0 - acc
+		while d <= seg:
+			var p := a.lerp(b, d / seg)
+			pts.append(Vector3(p.x, ROAD_Y + hill_at(p.x, p.y), p.y))
+			d += 4.0
+		acc = seg - (d - 4.0)
+	var last: Vector2 = coarse[coarse.size() - 1]
+	if Vector2(pts[pts.size() - 1].x, pts[pts.size() - 1].z).distance_to(last) < 1.5:
+		pts.remove_at(pts.size() - 1)  # žádný mini úsek na konci
+	pts.append(Vector3(last.x, ROAD_Y + hill_at(last.x, last.y), last.y))
+	# Vyhladit výšku (klouzavý průměr ±24 m), ať vracečky nejsou prudké.
+	# Terén pod silnicí si výšku silnice převezme (_road_y), takže k sobě sedí.
+	var smooth := pts.duplicate()
+	for i in range(1, pts.size()):
+		var sum := 0.0
+		var cnt := 0
+		for k in range(maxi(i - 6, 0), mini(i + 7, pts.size())):
+			sum += pts[k].y
+			cnt += 1
+		smooth[i].y = maxf(sum / cnt, ROAD_Y + 0.004)
+	branch_points = smooth
+	# Rozhledna kousek za koncem silnice, na rovném temeni.
+	var top := _hill_center + inward * 2.0
+	var facing := Basis.looking_at(Vector3(inward.x, 0.0, inward.y), Vector3.UP)  # +Z k silnici
+	lookout_site = Transform3D(facing, Vector3(top.x, HILL_HEIGHT, top.y))
+	_flat_sites.append([top, 12.0])
+
+
+## Hrubé body odbočky: rovně od smyčky, pak serpentiny – oblouky kolem kopce
+## (stoupají pozvolna), na koncích vracečky (krok dovnitř o 2× poloměr zatáčky).
+func _branch_coarse(j2: Vector2, inward: Vector2, scale: float) -> Array[Vector2]:
+	var w := road_width * 0.5
+	var coarse: Array[Vector2] = [j2 + inward * w, j2 + inward * (w + 18.0), j2 + inward * 45.0]
+	var axis := -inward  # od středu kopce k odbočce
+	var legs := 5
+	var theta := 0.95 * scale
+	var hairpin := 22.0
+	var r := HILL_RADIUS * 0.85 * scale
+	var leg_drop := (r - 24.0 - hairpin * (legs - 1)) / legs
+	for k in legs:
+		var dir := 1.0 if k % 2 == 0 else -1.0
+		var steps := 12
+		for st in steps + 1:
+			var a := lerpf(theta * dir, -theta * dir, float(st) / steps)
+			var rr := r - leg_drop * float(st) / steps
+			coarse.append(_hill_center + axis.rotated(a) * rr)
+		r -= leg_drop
+		if k < legs - 1:
+			r -= hairpin
+	coarse.append(_hill_center + axis * 10.0)
+	return coarse
+
+
+## Dřevěný ukazatel u odbočky do hor ("Rozhledna"), čitelný z obou směrů smyčky.
+func _build_branch_sign() -> void:
+	var b0 := branch_points[0]
+	var inward := (branch_points[4] - b0)
+	inward.y = 0.0
+	inward = inward.normalized()
+	var side := inward.cross(Vector3.UP).normalized()
+	var sign := Node3D.new()
+	sign.name = "BranchSign"
+	sign.position = Vector3(b0.x, 0.0, b0.z) + inward * 3.0 + side * (road_width * 0.5 + 3.0)
+	sign.basis = Basis(inward, Vector3.UP, side)  # deska kolmo ke smyčce
+	add_child(sign)
+	var wood := Color("8a6446")
+	MeshKit.box(sign, Vector3(0.14, 2.2, 0.14), Vector3(0, 1.1, 0), Color("6b4c34"))
+	MeshKit.box(sign, Vector3(1.9, 0.5, 0.08), Vector3(0.35, 1.9, 0), wood)
+	MeshKit.solid_box(sign, Vector3(0.2, 2.2, 0.2), Vector3(0, 1.1, 0))
+	for s in [-1.0, 1.0]:
+		var l := Label3D.new()
+		l.text = "Rozhledna  →" if s > 0.0 else "←  Rozhledna"
+		l.font_size = 64
+		l.pixel_size = 0.005
+		l.modulate = Color("f4ead2")
+		l.outline_size = 0
+		l.position = Vector3(0.35, 1.9, 0.05 * s)
+		l.rotation.y = 0.0 if s > 0.0 else PI
+		sign.add_child(l)
+
+
 func _compute_grid() -> void:
 	_side = int(terrain_half_size * 2.0 / terrain_step) + 1
 	_heights.resize(_side * _side)
 	_road_dist.resize(_side * _side)
+	_road_y.resize(_side * _side)
+	_road_y.fill(ROAD_Y)
 	_biome.resize(_side * _side)
 	# Vzdálenost od silnice: daleko stačí odhad podle poloměru, blízko silnice
 	# ji spočítáme přesně od úseček (v ostrých zatáčkách se odhad plete).
@@ -399,25 +571,36 @@ func _compute_grid() -> void:
 			var i := iz * _side + ix
 			var bw := biome_weights(x, z)
 			_biome[i] = bw
-			_heights[i] = _height_formula(x, z, _road_dist[i], bw)
+			_heights[i] = _height_formula(x, z, _road_dist[i], bw, _road_y[i])
 
 
 func _exact_road_distances() -> void:
-	var n := road_points.size()
+	_exact_path_distances(road_points, true)
+	if branch_points.size() > 1:
+		_exact_path_distances(branch_points, false)
+
+
+func _exact_path_distances(pts: PackedVector3Array, closed: bool) -> void:
+	var n := pts.size() if closed else pts.size() - 1
+	var count := pts.size()
 	var reach := int(ceil(EXACT_ROAD_RANGE / terrain_step)) + 1
 	for i in n:
-		var a := Vector2(road_points[i].x, road_points[i].z)
-		var b := Vector2(road_points[(i + 1) % n].x, road_points[(i + 1) % n].z)
+		var a := Vector2(pts[i].x, pts[i].z)
+		var b := Vector2(pts[(i + 1) % count].x, pts[(i + 1) % count].z)
 		var cx := int(round((a.x + terrain_half_size) / terrain_step))
 		var cz := int(round((a.y + terrain_half_size) / terrain_step))
 		for iz in range(maxi(cz - reach, 0), mini(cz + reach + 1, _side)):
 			var z := -terrain_half_size + iz * terrain_step
 			for ix in range(maxi(cx - reach, 0), mini(cx + reach + 1, _side)):
 				var p := Vector2(-terrain_half_size + ix * terrain_step, z)
-				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+				var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+				var d := p.distance_to(q)
 				var k := iz * _side + ix
 				if d < _road_dist[k]:
 					_road_dist[k] = d
+					var seg := a.distance_to(b)
+					var t := a.distance_to(q) / seg if seg > 0.001 else 0.0
+					_road_y[k] = lerpf(pts[i].y, pts[(i + 1) % count].y, t)
 
 
 # --- Terén -----------------------------------------------------------------------
@@ -522,6 +705,8 @@ func _build_terrain_collision() -> void:
 
 func _build_road() -> void:
 	_build_road_path("Road", road_points, true)
+	if branch_points.size() > 1:
+		_build_road_path("BranchRoad", branch_points, false)
 
 
 ## Postaví silnici podél cesty `pts` (y bodů = výška asfaltu) po kusech:
@@ -722,6 +907,9 @@ func _place_lamps() -> void:
 		var pos := road_points[i] + right * (road_width * 0.5 + 1.8)
 		if is_near_site(pos.x, pos.z, 2.0):
 			continue  # benzínka má vlastní světla
+		if not branch_points.is_empty() and Vector2(pos.x, pos.z).distance_to(
+				Vector2(branch_points[0].x, branch_points[0].z)) < 14.0:
+			continue  # ne doprostřed odbočky
 		since_last = 0.0
 		pos.y = 0.0
 		var lamp := Node3D.new()

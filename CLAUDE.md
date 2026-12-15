@@ -126,6 +126,11 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   vzdálenostní mlha + vrstvy v údolích (`valley_mist.gd`, `mist.gdshader`, jen podle výškové
   mapy – Compatibility nedává hloubkovou texturu v průhledném průchodu). Polární záře se
   losuje taky (v zimě skoro vždy), duha po dešti i při slábnoucí přeháňce.
+- **Odbočka do hor** (`world._compute_branch`): ze smyčky ve vrchovině (místo, kde se smyčka
+  nejvíc stáčí dovnitř) serpentiny na kopec `hill_at()` (hladký zvon HILL_RADIUS/HILL_HEIGHT).
+  `branch_points` = otevřená cesta s výškou; `_road_dist` je vzdálenost od obou silnic a `_road_y`
+  výška nejbližší silnice – terén u silnice ji převezme. Nahoře `lookout_tower.gd`
+  (rampy jako neviditelné kolize, `lookout_site`), u odbočky ukazatel.
 - **Silnice** má vlastní kolizi (`_build_road_path`), terén pod ní je propadlý o `ROAD_SINK`.
 - **LOD**: stromy mají do `KIND_LOD` m detailní model, dál jednoduchý.
 
