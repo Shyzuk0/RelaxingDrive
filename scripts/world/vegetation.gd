@@ -567,6 +567,7 @@ func _build_grass(world: Node3D, rng: RandomNumberGenerator, count: int,
 		"lake_radius": world.LAKE_RADIUS * 1.0,
 		"drive_a": world.driveway[0],
 		"drive_b": world.driveway[1],
+		"clear_sites": world.clear_sites(),
 	}
 	var grass_mat := ShaderMaterial.new()
 	grass_mat.shader = GRASS_SHADER

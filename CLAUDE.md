@@ -98,6 +98,14 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
 - **Stromy** = `foliage.gdshader`: UV.x 0 = dřevo, 1 = listí (barva instance),
   UV.y = stínování odspodu. Modely v `vegetation.gd` (`_make_mesh`, `_make_lod_mesh`).
   Nový druh: přidat do `Kind`, `KIND_*` tabulek a `BIOME_TREES`.
+- **Stavby u silnice** (benzínka): místo spočítá `world._compute_sites()` (Transform3D, +X podél
+  silnice, +Z od silnice) a přidá ho do `_flat_sites` – terén se tam srovná, stromy/lampy/tráva
+  se mu vyhnou (`is_near_site`, `clear_sites()` pro grass shader, max 4). Benzínka: `gas_station.gd`.
+- **Ranní mlha** (day_night_cycle.gd `_mist`, losuje se každý den v `_roll_day`): hustší
+  vzdálenostní mlha + vrstvy v údolích (`valley_mist.gd`, `mist.gdshader`, jen podle výškové
+  mapy – Compatibility nedává hloubkovou texturu v průhledném průchodu). Polární záře se
+  losuje taky (v zimě skoro vždy), duha po dešti i při slábnoucí přeháňce.
+- **Silnice** má vlastní kolizi (`_build_road_path`), terén pod ní je propadlý o `ROAD_SINK`.
 - **LOD**: stromy mají do `KIND_LOD` m detailní model, dál jednoduchý.
 
 ## Testování

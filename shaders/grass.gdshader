@@ -22,6 +22,8 @@ uniform float lake_radius = 40.0;
 // Příjezdová cesta jako úsečka a..b.
 uniform vec2 drive_a = vec2(0.0);
 uniform vec2 drive_b = vec2(0.0);
+// Další stavby bez trávy (benzínka…): xy = střed, z = poloměr.
+uniform vec3 clear_sites[4];
 
 uniform float blade_height = 0.5;
 uniform float wind_strength = 0.08;
@@ -56,6 +58,9 @@ void vertex() {
 	scale *= smoothstep(lake_radius * 0.95, lake_radius * 1.1, distance(w, lake_pos));
 	scale *= 1.0 - smoothstep(patch_size * 0.32, patch_size * 0.5, distance(w, camera_center.xz));
 	scale *= smoothstep(1.7, 2.4, segment_distance(w, drive_a, drive_b));
+	for (int k = 0; k < 4; k++) {
+		scale *= smoothstep(clear_sites[k].z, clear_sites[k].z + 2.0, distance(w, clear_sites[k].xy));
+	}
 	scale *= step(ground, 34.0);
 	// Hustota podle biomu: instance s vyšším "losem" než hustota zmizí.
 	float density = dot(biome, biome_density) / max(dot(biome, vec4(1.0)), 0.001);

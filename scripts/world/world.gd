@@ -16,6 +16,8 @@ const Vegetation := preload("res://scripts/world/vegetation.gd")
 const Clouds := preload("res://scripts/world/clouds.gd")
 const WeatherFx := preload("res://scripts/world/weather_fx.gd")
 const Scenery := preload("res://scripts/world/scenery.gd")
+const GasStation := preload("res://scripts/world/gas_station.gd")
+const ValleyMist := preload("res://scripts/world/valley_mist.gd")
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
@@ -63,6 +65,11 @@ var road_points := PackedVector3Array()
 var house_site := Transform3D.IDENTITY
 var car_spawn := Transform3D.IDENTITY
 var lake_center := Vector2.ZERO
+## Benzínka u silnice: počátek = střed plochy u kraje silnice, +Z = od silnice,
+## +X = podél silnice. Terén kolem je srovnaný.
+var gas_station_site := Transform3D.IDENTITY
+## Srovnaná místa (stavby): [Vector2 střed, poloměr rovné plochy].
+var _flat_sites: Array = []
 ## Příjezdová cesta: [začátek u domu, konec u silnice] v rovině XZ.
 var driveway: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 
@@ -107,6 +114,14 @@ func _ready() -> void:
 	scenery.set_script(Scenery)
 	add_child(scenery)
 	scenery.build(self)
+	var station := Node3D.new()
+	station.set_script(GasStation)
+	add_child(station)
+	station.build(gas_station_site)
+	var mist := Node3D.new()
+	mist.set_script(ValleyMist)
+	add_child(mist)
+	mist.build(self)
 	var clouds := Node3D.new()
 	clouds.name = "Clouds"
 	clouds.set_script(Clouds)
@@ -205,9 +220,18 @@ func _height_formula(x: float, z: float, d_road: float, bw := Color(0, 0, 0, 1))
 		h += pow(ridge, 3.0) * 14.0 * bw.b
 	var flat := smoothstep(14.0, 60.0 + 50.0 * bw.b, d_road)
 	flat *= smoothstep(20.0, 45.0, Vector2(x, z).distance_to(_house_xz))
+	var in_site := 0.0
+	for site: Array in _flat_sites:
+		var r: float = site[1]
+		var ds := Vector2(x, z).distance_to(site[0])
+		flat *= smoothstep(r, r * 1.9, ds)
+		in_site = maxf(in_site, 1.0 - smoothstep(r, r * 1.2, ds))
 	h *= flat
 	# Pod silnicí terén propadneme, ať se s ní nikdy nepere o hloubku.
-	h -= ROAD_SINK * (1.0 - smoothstep(road_width * 0.5 + 2.0, 10.0, d_road))
+	# U staveb (benzínka) jen pod asfaltem a krajnicí, ať betonová plocha nevisí nad dírou.
+	var sink := 1.0 - smoothstep(road_width * 0.5 + 2.0, 10.0, d_road)
+	var sink_site := 1.0 - smoothstep(road_width * 0.5 + 1.0, road_width * 0.5 + 1.8, d_road)
+	h -= ROAD_SINK * lerpf(sink, sink_site, in_site)
 	# Jezírko: mělká prohlubeň.
 	var d_lake := Vector2(x, z).distance_to(lake_center)
 	h = lerpf(h, -2.2, 1.0 - smoothstep(LAKE_RADIUS * 0.75, LAKE_RADIUS * 1.35, d_lake))
@@ -266,8 +290,30 @@ func make_grid_texture(heights: bool) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Blízko domu nebo jiné stavby (benzínka…)? Stromy, kameny a místa
+## k objevení se tam nesází. U staveb se k `radius` přičte jejich velikost.
 func is_near_house(x: float, z: float, radius: float) -> bool:
-	return Vector2(x, z).distance_to(_house_xz) < radius
+	if Vector2(x, z).distance_to(_house_xz) < radius:
+		return true
+	return is_near_site(x, z, radius * 0.5)
+
+
+func is_near_site(x: float, z: float, margin := 0.0) -> bool:
+	for site: Array in _flat_sites:
+		if Vector2(x, z).distance_to(site[0]) < float(site[1]) + margin:
+			return true
+	return false
+
+
+## Stavby jako vec3(x, z, poloměr) pro masku trávy (max 4).
+func clear_sites() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for site: Array in _flat_sites:
+		var c: Vector2 = site[0]
+		out.append(Vector3(c.x, c.y, float(site[1]) * 0.75))
+	while out.size() < 4:
+		out.append(Vector3(1e6, 1e6, 0.0))
+	return out
 
 
 func is_in_lake(x: float, z: float, margin := 0.0) -> bool:
@@ -318,6 +364,19 @@ func _compute_sites() -> void:
 	var a := 0.32
 	var r := road_radius_at(a) - 95.0
 	lake_center = Vector2(cos(a) * r, sin(a) * r)
+	# Benzínka: na louce na druhé straně smyčky (asi 5 minut jízdy od domu).
+	var n := road_points.size()
+	var gi := int(round(5.55 / TAU * n)) % n
+	var gp := road_points[gi]
+	var right := road_right(gi)
+	var out_dir := Vector3(gp.x, 0, gp.z).normalized()
+	if right.dot(out_dir) < 0.0:
+		right = -right
+	var along := right.cross(Vector3.UP).normalized()
+	var origin := gp + right * (road_width * 0.5 + 1.2)
+	origin.y = 0.0  # beton benzínky má horní hranu 0.1 m, silnice 0.08 m
+	gas_station_site = Transform3D(Basis(along, Vector3.UP, right), origin)
+	_flat_sites.append([Vector2(origin.x, origin.z) + Vector2(right.x, right.z) * 11.0, 24.0])
 
 
 func _compute_grid() -> void:
@@ -460,28 +519,74 @@ func _build_terrain_collision() -> void:
 # --- Silnice ---------------------------------------------------------------------
 
 func _build_road() -> void:
+	_build_road_path("Road", road_points, true)
+
+
+## Postaví silnici podél cesty `pts` (y bodů = výška asfaltu) po kusech:
+## asfalt (s čarami ve shaderu), krajnice, šikmé okraje do terénu a kolize,
+## takže auto jede přesně po asfaltu, ne po terénu pod ním.
+func _build_road_path(node_name: String, pts: PackedVector3Array, closed: bool) -> void:
 	var w := road_width * 0.5
 	var parent := Node3D.new()
-	parent.name = "Road"
+	parent.name = node_name
 	add_child(parent)
-	var n := road_points.size()
+	var lengths := _path_lengths(pts, closed)
+	var n := pts.size() if closed else pts.size() - 1
+	var skirt := -(ROAD_Y + ROAD_SINK + 0.25)
 	for first in range(0, n, ROAD_CHUNK_SAMPLES):
 		var last := mini(first + ROAD_CHUNK_SAMPLES, n)
 		var chunk := Node3D.new()
 		chunk.name = "RoadChunk_%d" % first
 		parent.add_child(chunk)
-		# Čáry kreslí shader asfaltu (žádné překrývající se pásy = žádné blikání).
-		_add_mesh(chunk, "Asphalt", _strip_mesh([[-w, w]], [ROAD_Y, ROAD_Y], first, last),
-				_road_mat("asphalt"))
-		_add_mesh(chunk, "Shoulders", _strip_mesh([[-w - 1.2, -w], [w, w + 1.2]],
-				[ROAD_Y - 0.005, ROAD_Y - 0.005], first, last), _road_mat("shoulder"))
-		# Šikmý okraj od krajnice dolů do terénu (zakryje mezeru pod silnicí).
-		_add_mesh(chunk, "Skirts", _strip_mesh([[-w - 2.4, -w - 1.2], [w + 1.2, w + 2.4]],
-				[-ROAD_SINK - 0.25, ROAD_Y - 0.005], first, last), _road_mat("shoulder"))
+		var asphalt := _strip_mesh(pts, closed, lengths, [[-w, w]], [0.0, 0.0], first, last)
+		var shoulders := _strip_mesh(pts, closed, lengths, [[-w - 1.2, -w], [w, w + 1.2]],
+				[-0.005, -0.005], first, last)
+		var skirts := _strip_mesh(pts, closed, lengths, [[-w - 2.4, -w - 1.2], [w + 1.2, w + 2.4]],
+				[skirt, -0.005], first, last)
+		_add_mesh(chunk, "Asphalt", asphalt, _road_mat("asphalt"))
+		_add_mesh(chunk, "Shoulders", shoulders, _road_mat("shoulder"))
+		_add_mesh(chunk, "Skirts", skirts, _road_mat("shoulder"))
+		var faces := PackedVector3Array()
+		for m: ArrayMesh in [asphalt, shoulders, skirts]:
+			faces.append_array(m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(faces)
+		shape.backface_collision = true
+		var body := StaticBody3D.new()
+		body.name = "Collision"
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		body.add_child(cs)
+		chunk.add_child(body)
+
+
+static func _path_lengths(pts: PackedVector3Array, closed: bool) -> PackedFloat32Array:
+	var n := pts.size()
+	var out := PackedFloat32Array()
+	out.resize(n + 1)
+	out[0] = 0.0
+	for i in n:
+		var j := (i + 1) % n if closed else mini(i + 1, n - 1)
+		out[i + 1] = out[i] + pts[i].distance_to(pts[j])
+	return out
+
+
+static func _path_right(pts: PackedVector3Array, i: int, closed: bool) -> Vector3:
+	var n := pts.size()
+	var a: Vector3
+	var b: Vector3
+	if closed:
+		a = pts[(i - 1 + n) % n]
+		b = pts[(i + 1) % n]
+	else:
+		a = pts[maxi(i - 1, 0)]
+		b = pts[mini(i + 1, n - 1)]
+	var t := b - a
+	t.y = 0.0
+	return t.normalized().cross(Vector3.UP).normalized()
 
 
 var _road_mats := {}
-var _road_len := PackedFloat32Array()
 
 
 ## Materiály silnice (sdílené všemi kusy).
@@ -504,43 +609,35 @@ func _road_mat(kind: String) -> ShaderMaterial:
 	return m
 
 
-## Pás podél silnice mezi vzorky `first` a `last`.
-## `ranges` = seznam [od, do] bočních offsetů (doprava kladně), `heights` = výška
-## na vnitřním a vnějším okraji pásu (pro šikmé okraje).
+## Pás podél cesty `pts` mezi vzorky `first` a `last`.
+## `ranges` = seznam [od, do] bočních offsetů (doprava kladně), `offsets` = výška
+## vnějšího a vnitřního okraje pásu vůči bodu cesty (pro šikmé okraje).
 ## UV.x = boční offset v metrech, UV.y = vzdálenost podél silnice (pro čáry).
-func _strip_mesh(ranges: Array, heights: Array, first: int, last: int) -> ArrayMesh:
+func _strip_mesh(pts: PackedVector3Array, closed: bool, lengths: PackedFloat32Array,
+		ranges: Array, offsets: Array, first: int, last: int) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
-	var n := road_points.size()
-	if _road_len.is_empty():
-		_road_len.resize(n + 1)
-		_road_len[0] = 0.0
-		for i in n:
-			_road_len[i + 1] = _road_len[i] + road_points[i].distance_to(road_points[(i + 1) % n])
+	var n := pts.size()
 	for i in range(first, last):
 		var j := (i + 1) % n
-		var pa := road_points[i]
-		var pb := road_points[j]
-		var ra := road_right(i)
-		var rb := road_right(j)
-		var va := _road_len[i]
-		var vb := _road_len[i + 1]
+		var pa := pts[i]
+		var pb := pts[j]
+		var ra := _path_right(pts, i, closed)
+		var rb := _path_right(pts, j, closed)
+		var va := lengths[i]
+		var vb := lengths[i + 1]
 		for r: Array in ranges:
 			var o0: float = r[0]
 			var o1: float = r[1]
-			# Vnitřní okraj (blíž ke středu) má heights[1], vnější heights[0].
+			# Vnitřní okraj (blíž ke středu) má offsets[1], vnější offsets[0].
 			var inner_first := absf(o0) < absf(o1)
-			var y0: float = heights[1] if inner_first else heights[0]
-			var y1: float = heights[0] if inner_first else heights[1]
-			var a0 := pa + ra * o0
-			var a1 := pa + ra * o1
-			var b0 := pb + rb * o0
-			var b1 := pb + rb * o1
-			a0.y = y0
-			b0.y = y0
-			a1.y = y1
-			b1.y = y1
+			var y0: float = offsets[1] if inner_first else offsets[0]
+			var y1: float = offsets[0] if inner_first else offsets[1]
+			var a0 := pa + ra * o0 + Vector3(0, y0, 0)
+			var a1 := pa + ra * o1 + Vector3(0, y1, 0)
+			var b0 := pb + rb * o0 + Vector3(0, y0, 0)
+			var b1 := pb + rb * o1 + Vector3(0, y1, 0)
 			verts.append_array([a1, a0, b1, a0, b0, b1])
 			uvs.append_array([Vector2(o1, va), Vector2(o0, va), Vector2(o1, vb),
 					Vector2(o0, va), Vector2(o0, vb), Vector2(o1, vb)])
@@ -615,9 +712,11 @@ func _place_lamps() -> void:
 		since_last += road_points[i].distance_to(road_points[(i + 1) % n])
 		if since_last < lamp_spacing:
 			continue
-		since_last = 0.0
 		var right := road_right(i)
 		var pos := road_points[i] + right * (road_width * 0.5 + 1.8)
+		if is_near_site(pos.x, pos.z, 2.0):
+			continue  # benzínka má vlastní světla
+		since_last = 0.0
 		pos.y = 0.0
 		var lamp := Node3D.new()
 		lamp.name = "Lamp%d" % _lamp_lights.size()
