@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/radio/radio_station.gd" id="1_station"]
+
+[resource]
+script = ExtResource("1_station")
+station_name = "Horské rádio Hřeben"
+frequency_mhz = 104.3
+tracks_folder = "res://assets/radio/horske_radio"
+dj_chance = 0.5
+is_local = true
+home_biomes = PackedStringArray("mountain")
+altitude_min = 4.0
+altitude_full = 16.0
+volume = 0.6
