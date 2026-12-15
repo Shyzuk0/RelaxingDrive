@@ -10,17 +10,41 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 // Jak moc na povrchu ulpí sníh (asfalt málo, krajnice hodně).
 uniform float snow_amount = 0.2;
 uniform float wet_amount = 1.0;
+// Čáry (krajní plné bílé, středová přerušovaná žlutá) kreslí shader,
+// UV.x = boční offset v metrech, UV.y = vzdálenost podél silnice.
+uniform bool lines = false;
+uniform float half_width = 3.5;
+uniform vec3 edge_color : source_color = vec3(0.92, 0.9, 0.84);
+uniform vec3 center_color : source_color = vec3(0.94, 0.8, 0.45);
 
 varying vec3 wpos;
+varying vec2 road_uv;
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	road_uv = UV;
+}
+
+// Měkký (antialiasovaný) pruh mezi a..b.
+float band(float x, float a, float b) {
+	float w = max(fwidth(x), 0.001);
+	return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x));
 }
 
 void fragment() {
 	float n = texture(noise_tex, wpos.xz * 0.08).r;
 	float n2 = texture(noise_tex, wpos.xz * 0.6 + 0.5).r;
 	vec3 c = base_color * mix(0.9, 1.08, n) * mix(0.96, 1.03, n2);
+	float line_snow = 0.0;
+	if (lines) {
+		float ax = abs(road_uv.x);
+		float edge = band(ax, half_width - 0.45, half_width - 0.3);
+		float dash = step(fract(road_uv.y / 8.0), 0.5);
+		float center = band(road_uv.x, -0.08, 0.08) * dash;
+		c = mix(c, edge_color, edge * 0.95);
+		c = mix(c, center_color, center * 0.95);
+		line_snow = max(edge, center);
+	}
 	float wet = wetness * wet_amount;
 	// Kaluže: mokré skvrny jsou ještě tmavší a hladší.
 	float puddle = smoothstep(0.55, 0.7, n) * wet;
