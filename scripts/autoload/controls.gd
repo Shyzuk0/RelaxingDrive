@@ -32,6 +32,9 @@ const BINDINGS := {
 	"turn_right": [KEY_3],
 	"horn": [KEY_G],
 	"wipers": [KEY_N],
+	"gearbox_mode": [KEY_J],
+	"cruise_control": [KEY_U],
+	"car_window": [KEY_O],
 	"exit_vehicle": [KEY_F],
 	"radio_toggle": [KEY_R],
 	"radio_prev": [KEY_Q],
@@ -61,6 +64,8 @@ const GROUPS := [
 		["handbrake", "Ruční brzda"], ["headlights", "Světla"], ["high_beams", "Dálková"],
 		["turn_left", "Blinkr vlevo"], ["turn_right", "Blinkr vpravo"],
 		["hazard", "Výstražná světla"], ["horn", "Klakson"], ["wipers", "Stěrače"],
+		["gearbox_mode", "Automat / manuál"], ["cruise_control", "Tempomat"],
+		["car_window", "Okýnko"],
 		["camera_toggle", "Kamera zvenku"], ["exit_vehicle", "Vystoupit"],
 	]],
 	["Rádio", [
@@ -70,6 +75,7 @@ const GROUPS := [
 	["Foťák a deník", [
 		["camera_aim", "Hledáček (držet)"], ["camera_shoot", "Vyfotit"],
 		["camera_zoom_in", "Přiblížit"], ["camera_zoom_out", "Oddálit"],
+		["camera_filter", "Filtr foťáku"],
 		["journal_toggle", "Deník"],
 	]],
 	["Hra", [

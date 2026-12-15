@@ -128,12 +128,19 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
 - Ovládání: W plyn, mezerník/S brzda, Shift spojka, X ruční brzda (přepínač),
   LMB držet = ruka na páce (myš posouvá páku ve schématu H), L světla, V dálková,
   1/3 blinkry (samy se vypnou po zatočení), 2 výstražná, G klakson, N stěrače (vyp/pomalu/rychle).
+- Volby: J = automat/manuál (jen když auto stojí; výchozí z `Settings.automatic_gearbox`, pokud existuje),
+  U = tempomat (od 30 km/h, brzda/spojka ho vypne), O = okýnko (vyšle `GameEvents.vehicle_window_changed`).
+  Automat: páka dopředu = D, R = zpátečka, plyn z neutrálu sám zařadí D.
+- Pes (`car_dog.gd`, export `has_dog`): sedí vzadu, po sebrání deníku přeskočí na sedadlo spolujezdce; E = pohladit.
 - Kapky na skle: `shaders/windshield_rain.gdshader` (parametr `drops` podle `Weather.rain`), zvuky klaksonu a blinkru `car_sounds.gd`.
 - `gear_count` (5/6), `peak_torque`, `power_scale`, `body_style` jsou exporty na autě;
   v main.tscn jsou dvě auta (hatchback 5 st., kombi 6 st.).
 - Bez spojky to při řazení skřípe a nezařadí. Na moc nízký převod (nad 115 % omezovače) to nepustí.
 - Auto má `linear_damp = 0` (výchozí tlumení projektu brzdilo ~3 kN); odpor = `air_drag` + `rolling_resistance`. Motor chcípne při zastavení v převodu;
   znovu naskočí po sešlápnutí spojky (nebo v neutrálu).
+- Provoz: `traffic.gd` (uzel Traffic v main.tscn) – auta jedou po `world.road_points` v pravém pruhu,
+  bez fyziky (AnimatableBody3D), zpomalí za autem/hráčem; počet podle kvality. Hráčova auta jsou ve skupině `player_cars`.
+  `CarModel.build(..., simple = true)` = lehký model bez interiéru a světel.
 - Marker `PassengerSeat` = místo na sedadle spolujezdce (deník). V kabině paprsek z očí
   řidiče najde Interactable a E ho použije (jinak E = další stanice).
 
