@@ -26,7 +26,7 @@ const LOOPS := {
 	"rain_roof": "Ambience", "rain_car": "Ambience",
 }
 ## Kde podél silnice leží kazety (podíl délky smyčky).
-const CASSETTE_SPOTS := [0.09, 0.21, 0.34, 0.46, 0.58, 0.69, 0.81, 0.92]
+const CASSETTE_SPOTS := [0.05, 0.13, 0.21, 0.29, 0.37, 0.45, 0.53, 0.61, 0.69, 0.77, 0.85, 0.93]
 
 var window_open := false
 
