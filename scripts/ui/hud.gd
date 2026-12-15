@@ -2,6 +2,8 @@ extends CanvasLayer
 ## HUD: nápověda k interakci, hodiny, rádio, rychlost, krátké zprávy
 ## a zatmívačka při spaní. Skládá se v kódu, ať se snadno mění.
 
+const RadioStation := preload("res://scripts/radio/radio_station.gd")
+
 const MARGIN := 20.0
 const WALK_HELP := "WASD chůze · myš rozhled · E použít · Esc uvolnit myš · T +1 hodina"
 const DRIVE_HELP := "W/S plyn a brzda · A/D zatáčení · mezerník ruční brzda · F vystoupit · R rádio · Q/E stanice"

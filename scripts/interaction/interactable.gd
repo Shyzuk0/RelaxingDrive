@@ -1,4 +1,3 @@
-class_name Interactable
 extends Area3D
 ## Komponenta "s tímhle jde něco udělat".
 ## Přidej ji jako potomka libovolného objektu (s CollisionShape3D uvnitř),
@@ -25,9 +24,11 @@ func interact(by: Node) -> void:
 
 
 ## Pomocník pro objekty skládané v kódu: vytvoří Interactable s krabicovým tvarem.
+## Vrací Interactable (typ nejde napsat, skript se nemůže preloadovat sám).
 static func attach(parent: Node3D, prompt_text: String, size: Vector3,
-		offset := Vector3.ZERO) -> Interactable:
-	var it := Interactable.new()
+		offset := Vector3.ZERO):
+	# Bez class_name (viz CLAUDE.md), proto načtení přes cestu.
+	var it = load("res://scripts/interaction/interactable.gd").new()
 	it.name = "Interactable"
 	it.prompt = prompt_text
 	var shape := CollisionShape3D.new()

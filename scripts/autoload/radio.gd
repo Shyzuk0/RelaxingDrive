@@ -4,6 +4,8 @@ extends Node
 ## Když stanice nemá skladby, hraje jednoduchou generovanou ambient hudbu,
 ## takže hra zní i bez jediného zvukového souboru.
 
+const RadioStation := preload("res://scripts/radio/radio_station.gd")
+
 signal station_changed(station: RadioStation, is_on: bool)
 
 const STATIONS_DIR := "res://resources/radio_stations"

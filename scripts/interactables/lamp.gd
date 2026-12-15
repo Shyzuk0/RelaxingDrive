@@ -1,6 +1,9 @@
 extends Node3D
 ## Stolní lampa – rozsvítit/zhasnout.
 
+const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const Interactable := preload("res://scripts/interaction/interactable.gd")
+
 @export var is_on := true
 @export var light_color := Color("ffcf8a")
 

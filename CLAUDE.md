@@ -6,6 +6,7 @@ texty ve hře česky, identifikátory v kódu anglicky, komentáře česky.
 
 ## Spuštění a kontrola
 - Hra: `godot --path .` (nebo F5 v editoru). Hlavní scéna `scenes/main.tscn`.
+- Po čerstvém klonu nejdřív `godot --headless --path . --import` (vytvoří `.godot/`).
 - Kontrola chyb bez okna: `godot --headless --path . --quit-after 120`
   a čti chyby/varování ve výstupu (načte a spustí hlavní scénu na pár snímků).
 - Poprvé otevři projekt v editoru, ať Godot vytvoří `.godot/` a `.uid` soubory
@@ -31,6 +32,10 @@ assets/radio/<stanice>/    sem patří hudba (.ogg)
 
 ## Konvence
 - Statické typy všude, kde to jde. Odsazení tabulátory.
+- **Nepoužívej `class_name`.** Sdílené skripty (`MeshKit`, `Interactable`,
+  `RadioStation`) se načítají přes `const Jmeno := preload("res://...")`
+  na začátku skriptu, který je používá. Důvod: globální třídy fungují až po
+  importu v editoru a při spuštění čerstvého klonu přes `--path` hra padala.
 - Systémy spolu mluví přes signály v `GameEvents`, ne přes přímé odkazy.
 - **Nová interaktivní věc:** nová scéna v `scenes/interactables/` se skriptem,
   v `_ready()` `Interactable.attach(self, "Text", velikost, offset)` a připojit

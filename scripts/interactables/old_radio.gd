@@ -2,6 +2,10 @@ extends Node3D
 ## Staré rádio na stole. E: zapnout → další stanice → ... → vypnout.
 ## Hraje stejné rádio jako v autě (autoload Radio).
 
+const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const Interactable := preload("res://scripts/interaction/interactable.gd")
+const RadioStation := preload("res://scripts/radio/radio_station.gd")
+
 var _interactable: Interactable
 var _dial_mat: StandardMaterial3D
 

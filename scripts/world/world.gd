@@ -3,6 +3,8 @@ extends Node3D
 ## stromy, pouliční lampy a místo pro dům.
 ## Vše se generuje z `world_seed` – jiný seed = jiná krajina.
 
+const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+
 const ROAD_Y := 0.05
 const HOUSE_DISTANCE_FROM_ROAD := 30.0
 

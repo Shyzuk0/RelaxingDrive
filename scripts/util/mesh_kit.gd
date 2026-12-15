@@ -1,4 +1,3 @@
-class_name MeshKit
 extends RefCounted
 ## Rychlé placeholder tvary. Až budou hotové modely (.glb), stačí je
 ## vložit do scény a placeholder kód smazat.

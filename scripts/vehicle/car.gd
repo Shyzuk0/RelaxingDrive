@@ -3,6 +3,9 @@ extends VehicleBody3D
 ## rádio (R zap/vyp, Q/E stanice). Kamera jede za autem.
 ## Pozn.: Godot bere +Z jako předek VehicleBody3D a kladné `steering` = doleva.
 
+const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const Interactable := preload("res://scripts/interaction/interactable.gd")
+
 @export_group("Jízda")
 @export var engine_power := 1800.0
 @export var reverse_power := 1000.0
@@ -35,7 +38,7 @@ var _headlight_mat: StandardMaterial3D
 func _ready() -> void:
 	add_to_group("night_lights")
 	_build_placeholder_visual()
-	var door := Interactable.attach(self, "Nastoupit do auta", Vector3(2.4, 2.0, 4.6), Vector3(0, 1.0, 0))
+	var door: Interactable = Interactable.attach(self, "Nastoupit do auta", Vector3(2.4, 2.0, 4.6), Vector3(0, 1.0, 0))
 	door.interacted.connect(_on_enter_requested)
 	camera.current = false
 

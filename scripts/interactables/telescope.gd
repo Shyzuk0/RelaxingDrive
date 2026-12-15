@@ -1,6 +1,9 @@
 extends Node3D
 ## Dalekohled u okna. V noci hvězdy, ve dne ptáci a mraky.
 
+const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const Interactable := preload("res://scripts/interaction/interactable.gd")
+
 const NIGHT_LINES := [
 	"Hvězdy jsou dnes ostré jako špendlíky.",
 	"Zahlédl jsi padající hvězdu. Něco si přej.",
@@ -24,7 +27,7 @@ func _ready() -> void:
 		leg.rotation = Vector3(sin(a) * 0.3, 0, -cos(a) * 0.3)
 	var tube := MeshKit.cylinder(self, 0.07, 0.9, Vector3(0, 1.15, 0.1), metal, 0.05)
 	tube.rotation.x = deg_to_rad(-60.0)
-	var it := Interactable.attach(self, "Podívat se dalekohledem", Vector3(0.6, 1.5, 0.6), Vector3(0, 0.75, 0))
+	var it: Interactable = Interactable.attach(self, "Podívat se dalekohledem", Vector3(0.6, 1.5, 0.6), Vector3(0, 0.75, 0))
 	it.interacted.connect(_on_interacted)
 
 

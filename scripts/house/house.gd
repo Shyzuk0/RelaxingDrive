@@ -3,6 +3,8 @@ extends Node3D
 ## v kódu podle rozměrů níže; nábytek a interaktivní věci jsou ve scéně house.tscn.
 ## Lokální +Z = přední strana se dveřmi.
 
+const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+
 @export var width := 8.0
 @export var length := 10.0
 @export var wall_height := 3.0

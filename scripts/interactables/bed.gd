@@ -1,6 +1,9 @@
 extends Node3D
 ## Postel – vyspat se do rána, nebo si zdřímnout do večera (ať vidíš noc).
 
+const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const Interactable := preload("res://scripts/interaction/interactable.gd")
+
 @export var morning_hour := 7.0
 @export var evening_hour := 21.0
 

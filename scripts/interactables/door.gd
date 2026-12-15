@@ -1,6 +1,9 @@
 extends Node3D
 ## Dveře na pantu. Počátek uzlu = pant, dveře vedou po +X.
 
+const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const Interactable := preload("res://scripts/interaction/interactable.gd")
+
 @export var door_width := 1.2
 @export var door_height := 2.15
 @export var open_angle_deg := 100.0

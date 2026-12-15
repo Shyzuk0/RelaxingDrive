@@ -1,6 +1,8 @@
 extends CharacterBody3D
 ## Hráč pěšky: pohled první osoby, chůze, interakce (E).
 
+const Interactable := preload("res://scripts/interaction/interactable.gd")
+
 @export var walk_speed := 3.5
 @export var sprint_speed := 6.5
 @export var jump_velocity := 4.2

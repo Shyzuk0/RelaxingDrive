@@ -1,4 +1,3 @@
-class_name RadioStation
 extends Resource
 ## Jedna rozhlasová stanice. Nové stanice = nový .tres v res://resources/radio_stations/.
 
