@@ -27,6 +27,8 @@ const MainMenu := preload("res://scripts/ui/main_menu.gd")
 const AUTOSAVE_SECONDS := 90.0
 ## Jak dlouho držet klávesu cesty domů.
 const TRAVEL_HOLD_SECONDS := 1.0
+## Další stav aut, který se uloží, pokud ho auto má.
+const OPTIONAL_CAR_PROPS := ["automatic", "wiper_mode"]
 
 var in_menu := false
 ## Hlavní scéna (main.gd), když běží.
@@ -249,6 +251,10 @@ func save_game() -> void:
 			"xform": var_to_str(car.global_transform),
 			"low": car.low_beams_on, "high": car.high_beams_on, "handbrake": car.handbrake_on,
 		}
+		# Volitelné vlastnosti (automat, stěrače) – jen pokud je auto má.
+		for prop in OPTIONAL_CAR_PROPS:
+			if prop in car:
+				d.cars[str(car.name)][prop] = car.get(prop)
 		if car.driver == player:
 			in_car = str(car.name)
 	d.player = {
@@ -308,6 +314,14 @@ func _apply_world(d: Dictionary) -> void:
 		car.low_beams_on = bool(c.get("low", false))
 		car.high_beams_on = bool(c.get("high", false))
 		car.handbrake_on = bool(c.get("handbrake", true))
+		for prop in OPTIONAL_CAR_PROPS:
+			if c.has(prop) and prop in car:
+				# JSON vrací čísla jako float – vrátit typ podle auta.
+				var v = c[prop]
+				match typeof(car.get(prop)):
+					TYPE_INT: v = int(v)
+					TYPE_BOOL: v = bool(v)
+				car.set(prop, v)
 		car.call("_update_lights")
 	var p: Dictionary = d.get("player", {})
 	var player: Node3D = main.get_node("Player")
@@ -346,7 +360,7 @@ func _cars() -> Array[VehicleBody3D]:
 	var res: Array[VehicleBody3D] = []
 	if main:
 		for c in main.get_children():
-			if c is VehicleBody3D:
+			if c is VehicleBody3D and "driver" in c:
 				res.append(c)
 	return res
 
