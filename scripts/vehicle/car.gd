@@ -13,6 +13,7 @@ const Interactable := preload("res://scripts/interaction/interactable.gd")
 const ENGINE_SOUND := preload("res://scripts/vehicle/engine_sound.gd")
 const Drivetrain := preload("res://scripts/vehicle/drivetrain.gd")
 const CarModel := preload("res://scripts/vehicle/car_model.gd")
+const CAR_SOUNDS := preload("res://scripts/vehicle/car_sounds.gd")
 const GearOverlay := preload("res://scripts/vehicle/gear_overlay.gd")
 
 ## Schéma H: převod -> (sloupec, řada); řada -1 = dopředu (nahoru), 1 = dozadu.
@@ -80,6 +81,20 @@ var _focus  # Interactable v kabině, na který se řidič dívá
 var _last_prompt := ""
 var _radio_text := ""
 
+## Blinkry: "" / "left" / "right"; výstražná světla zvlášť.
+var turn_signal := ""
+var hazard_on := false
+## Stěrače: 0 vyp, 1 pomalu (s přestávkou), 2 rychle.
+var wiper_mode := 0
+var _blink_t := 0.0
+var _blink_lit := false
+var _turn_armed := false
+var _wiper_phase := 0.0
+var _wiper_pause := 0.0
+var _drops := 0.0
+var _drop_seed := 0.0
+var _sounds  # car_sounds.gd
+
 @onready var chase_camera: Camera3D = $ChaseCamera
 @onready var visual: Node3D = $Visual
 var cockpit_camera: Camera3D
@@ -120,6 +135,11 @@ func _ready() -> void:
 	_engine.set_script(ENGINE_SOUND)
 	_engine.position = Vector3(0, 0.8, 1.4)
 	add_child(_engine)
+	_sounds = AudioStreamPlayer3D.new()
+	_sounds.name = "CarSounds"
+	_sounds.set_script(CAR_SOUNDS)
+	_sounds.position = Vector3(0, 0.9, 0.6)
+	add_child(_sounds)
 
 	_overlay_layer = CanvasLayer.new()
 	_overlay_layer.layer = 2
@@ -262,6 +282,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_lights()
 	elif event.is_action_pressed("handbrake"):
 		handbrake_on = not handbrake_on
+	elif event.is_action_pressed("turn_left"):
+		set_turn_signal("" if turn_signal == "left" else "left")
+	elif event.is_action_pressed("turn_right"):
+		set_turn_signal("" if turn_signal == "right" else "right")
+	elif event.is_action_pressed("hazard"):
+		hazard_on = not hazard_on
+		_sounds.switch_click()
+	elif event.is_action_pressed("wipers"):
+		wiper_mode = (wiper_mode + 1) % 3
+		_sounds.switch_click()
+		GameEvents.toast(["Stěrače vypnuté", "Stěrače pomalu", "Stěrače rychle"][wiper_mode])
 
 
 # --- Řadicí páka -------------------------------------------------------------
@@ -394,6 +425,9 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_interior_visuals(delta)
+	_update_blinkers(delta)
+	_update_wipers(delta)
+	_sounds.horn = driver != null and Input.is_action_pressed("horn")
 	if not driver:
 		return
 	if camera_mode == 0:
@@ -474,6 +508,73 @@ func _update_lights() -> void:
 	(_model.gauge_mat as StandardMaterial3D).emission_energy_multiplier = 0.35 if on else 0.0
 	_set_lamp("low", on)
 	_set_lamp("high", high_beams_on)
+
+
+func set_turn_signal(side: String) -> void:
+	turn_signal = side
+	_turn_armed = false
+	_sounds.switch_click()
+
+
+## Blikání ~1,4 Hz. Blinkr se sám vypne, když volant po zatočení vrátíš zpět.
+func _update_blinkers(delta: float) -> void:
+	var active := turn_signal != "" or hazard_on
+	if active:
+		_blink_t += delta
+	else:
+		_blink_t = 0.0
+	var lit := active and fmod(_blink_t, 0.72) < 0.38
+	if lit != _blink_lit:
+		_blink_lit = lit
+		if driver:
+			_sounds.tick(lit)
+	var left := lit and (hazard_on or turn_signal == "left")
+	var right := lit and (hazard_on or turn_signal == "right")
+	var mats: Dictionary = _model.turn_mats
+	(mats["left"] as StandardMaterial3D).emission_energy_multiplier = 3.0 if left else 0.0
+	(mats["right"] as StandardMaterial3D).emission_energy_multiplier = 3.0 if right else 0.0
+	_set_lamp("turn_left", left)
+	_set_lamp("turn_right", right)
+	if turn_signal != "":
+		var into := steering if turn_signal == "left" else -steering
+		if into > max_steer * 0.4:
+			_turn_armed = true
+		elif _turn_armed and absf(steering) < max_steer * 0.08:
+			turn_signal = ""
+			_turn_armed = false
+
+
+## Stěrače a kapky na skle. Kapky přibývají podle deště, stěrač je setře.
+func _update_wipers(delta: float) -> void:
+	var rain: float = Weather.rain if "rain" in Weather else 0.0
+	var snow: float = Weather.snow if "snow" in Weather else 0.0
+	var wet := clampf(rain + snow * 0.6, 0.0, 1.0)
+	var speed_bonus := clampf(get_speed_kmh() / 60.0, 0.0, 1.0)
+	_drops = clampf(_drops + wet * (0.12 + speed_bonus * 0.25) * delta - (1.0 - wet) * 0.015 * delta, 0.0, 1.0)
+
+	var arms: Array = _model.wipers
+	if wiper_mode == 0 and _wiper_phase <= 0.0:
+		pass
+	elif _wiper_pause > 0.0:
+		_wiper_pause -= delta
+	else:
+		var period := 1.5 if wiper_mode == 1 else 0.9
+		var before := _wiper_phase
+		_wiper_phase += delta / period
+		if before < 0.5 and _wiper_phase >= 0.5:
+			# Rameno nahoře – sklo setřené.
+			_drops *= 0.08
+			_drop_seed += 1.0
+		if _wiper_phase >= 1.0:
+			_wiper_phase = 0.0
+			if wiper_mode == 1:
+				_wiper_pause = 1.2
+	var angle := sin(clampf(_wiper_phase, 0.0, 1.0) * PI) * 1.75
+	for arm: Node3D in arms:
+		arm.rotation.z = -angle
+	var dm: ShaderMaterial = _model.drops_mat
+	dm.set_shader_parameter("drops", _drops)
+	dm.set_shader_parameter("time_seed", _drop_seed)
 
 
 func _update_brake_lights() -> void:
