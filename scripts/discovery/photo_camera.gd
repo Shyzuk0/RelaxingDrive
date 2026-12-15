@@ -10,8 +10,12 @@ const Sfx := preload("res://scripts/discovery/sfx.gd")
 const PHOTO_SIZE := Vector2i(768, 432)
 const ZOOM_MIN := 1.0
 const ZOOM_MAX := 4.0
-## Jak velké (vůči zornému poli) musí místo na fotce být, aby se počítalo.
-const MIN_FRAME_RATIO := 0.03
+## Jak velké musí místo na fotce být (poloměr v polovinách výšky obrazu, 0.15 =
+## místo zabírá aspoň 12 % výšky záběru), aby se počítalo.
+const MIN_SCREEN_RADIUS := 0.12
+## Jak daleko od středového křížku smí střed místa být (v polovinách výšky obrazu).
+const CENTER_TOLERANCE_MIN := 0.1
+const CENTER_TOLERANCE_MAX := 0.3
 
 var aiming := false
 var zoom := 1.0
@@ -159,16 +163,20 @@ func _find_target() -> Dictionary:
 	for c: Dictionary in _discovery.poi_manager.photo_candidates():
 		var aim: Vector3 = c.aim
 		var dist := cam.global_position.distance_to(aim)
-		if dist > c.range * maxf(1.0, zoom * 0.8) or dist < 0.5:
+		# Daleko v pozadí se nepočítá – zoom dosah prodlouží.
+		if dist > c.range * zoom or dist < 0.5:
 			continue
 		if cam.is_position_behind(aim) or not cam.is_position_in_frustum(aim):
 			continue
-		var sp := cam.unproject_position(aim)
-		var off := (sp - vp * 0.5) / (vp * 0.5)
-		if absf(off.x) > 0.8 or absf(off.y) > 0.8:
+		# Pozice a velikost na obrazovce v jednotkách poloviny výšky obrazu.
+		var off: Vector2 = (cam.unproject_position(aim) - vp * 0.5) / (vp.y * 0.5)
+		var screen_r: float = (c.radius / dist) / tan(fov * 0.5)
+		# Místo musí v záběru něco znamenat (ne tečka na obzoru)…
+		if screen_r < MIN_SCREEN_RADIUS:
 			continue
-		var ratio := atan(c.radius / dist) / fov
-		if ratio < MIN_FRAME_RATIO:
+		# …a křížek uprostřed musí mířit přímo na něj.
+		var max_off := clampf(screen_r * 0.85, CENTER_TOLERANCE_MIN, CENTER_TOLERANCE_MAX)
+		if off.length() > max_off:
 			continue
 		# Nezakrývá ho kopec nebo dům?
 		var q := PhysicsRayQueryParameters3D.create(cam.global_position, aim, 1, exclude)
@@ -179,7 +187,7 @@ func _find_target() -> Dictionary:
 			var own: bool = collider and (c.node as Node).is_ancestor_of(collider)
 			if hd < dist - c.radius and not own:
 				continue
-		var score := minf(ratio, 0.5) * (1.2 - off.length())
+		var score := 1.0 - off.length() / max_off
 		if score > best_score:
 			best_score = score
 			best = c

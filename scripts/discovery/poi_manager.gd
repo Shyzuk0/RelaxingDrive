@@ -404,7 +404,7 @@ func photo_candidates() -> Array:
 				"fox", "hare":
 					aim = node.get_child(0).global_position + Vector3.UP * float(k.aim)
 			out.append({kind = inst.kind, aim = aim, radius = float(k.radius),
-					range = float(k.get("range", 150.0)), node = node})
+					range = float(k.get("range", 90.0)), node = node})
 	return out
 
 
