@@ -22,6 +22,7 @@ const BINDINGS := {
 	"radio_toggle": [KEY_R],
 	"radio_prev": [KEY_Q],
 	"radio_next": [KEY_E],
+	"cassette": [KEY_K],
 	"camera_toggle": [KEY_C],
 	"toggle_hud": [KEY_H],
 	"photo_mode": [KEY_P],

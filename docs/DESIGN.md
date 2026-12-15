@@ -70,15 +70,35 @@ Paletu ladíš na jednom místě: `scripts/world/day_night_cycle.gd` → `keyfra
 | Rádio | `autoload/radio.gd`, `resources/radio_stations/` | 3 stanice, placeholder hudba |
 | HUD | `ui/hud.gd` | nápověda, hodiny, rádio, rychlost |
 
-## Rádio
-Stanice jsou soubory `.tres` v `resources/radio_stations/`. Každá má složku
-v `assets/radio/<stanice>/`. Hudbu (.ogg) stačí nakopírovat do té složky.
-Dokud tam nic není, stanice hraje jednoduchou generovanou ambient hudbu
-(každá jinou náladu). Hudba musí mít licenci, která dovoluje použití ve hře
-(např. CC0 nebo vlastní tvorba).
+## Rádio, kazety, gramofon
+| Stanice | Frekvence | Co hraje |
+|---|---|---|
+| Lesní Lo-fi | 88.1 | lo-fi hip hop, 7 skladeb |
+| Noční Klid | 92.4 | snový ambient, **vysílá jen od soumraku do svítání** |
+| Rádio Maják | 96.8 | **místní** – námořnické valčíky, chytí se u vody (biom lake/coast) |
+| Ranní Káva | 101.7 | bossa/jazz do kavárny |
+| Horské rádio Hřeben | 104.3 | **místní** – folk, čím výš, tím čistší signál |
 
-Nápady: moderátor mezi písničkami, zprávy o počasí podle času ve hře,
-noční stanice, která hraje jen v noci.
+- Stanice "vysílají pořád": přeladíš pryč a zpět a skladba mezitím běžela dál.
+- **Moderátor** mezi skladbami: hlášení hodin, počasí (u Majáku předpověď pro
+  námořníky), roční období, denní doba, "to byla skladba…". Hlas je syntetický
+  placeholder (espeak-ng + MBROLA) – nahraď vlastní nahrávkou se stejným názvem souboru.
+- **Kazety:** 8 kusů v "kazetových budkách" podél silnice. V autě **K** = další kazeta
+  → … → vysunout (zpět rádio). Hrají dokola (auto-reverse), s šumem pásku.
+- **Gramofon** v domě (u police): 2 desky od začátku + všechny nalezené kazety.
+- **Ticho:** R vypne rádio – zůstane jen motor a příroda.
+- Veškerá hudba je vlastní tvorba vygenerovaná skriptem → CC0, viz `assets/CREDITS.md`.
+
+## Zvuky prostředí
+- Podle biomu (`world.biome_at`): les (šumění listí, datel, potůček), louka a pole
+  (cvrčci, sarančata v létě), jezero (šplouchání, žáby v noci, racek), hory (silnější vítr),
+  pobřeží (příboj, racci), vesnice (pes, zvony) – pro budoucí biomy už připraveno.
+- Denní doba: ranní ptačí sbor, ve dne ptáci, v noci cvrčci, sovy, žáby.
+- Roční období: v zimě ticho, vrány a vítr; na podzim víc listí; v létě cvrčci a sarančata.
+- Počasí: déšť (slabý/silný), na střechu domu a auta bubnuje, po dešti kapky,
+  bouřka = hrom s zpožděním po blesku, ve sněhu kroky křupou.
+- V zavřeném autě a v domě je příroda tlumená (filtr). Okýnko: `GameEvents.vehicle_window_changed`.
+- Kroky: tráva, cesta, dřevěná podlaha, sníh. Zvony z dálky v 7, 12 a 18 hodin.
 
 ## Roadmapa (návrh)
 1. **Kostra** (tohle) – vše funguje s placeholdery.
@@ -92,4 +112,3 @@ noční stanice, která hraje jen v noci.
 ## Otevřené otázky
 - Má být svět jedna velká smyčka, nebo víc cest a míst, kam dojet?
 - Jaké auto? (malé retro autíčko je v kostře jako placeholder)
-- Jaká hudba na rádiu? Vlastní, nebo volně licencovaná?

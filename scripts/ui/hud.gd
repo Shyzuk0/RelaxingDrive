@@ -6,7 +6,7 @@ const RadioStation := preload("res://scripts/radio/radio_station.gd")
 
 const MARGIN := 20.0
 const WALK_HELP := "WASD chůze · myš rozhled · E použít · H skrýt HUD · Esc menu"
-const DRIVE_HELP := "W plyn · mezerník brzda · Shift spojka · drž LMB a táhni = řazení · A/D zatáčení · X ruční · L světla · V dálková · F vystoupit · R rádio · C kamera"
+const DRIVE_HELP := "W plyn · mezerník brzda · Shift spojka · drž LMB a táhni = řazení · A/D zatáčení · X ruční · L světla · V dálková · F vystoupit · R rádio · Q/E stanice · K kazeta · C kamera"
 
 var _prompt: Label
 var _clock: Label
@@ -54,6 +54,7 @@ func _ready() -> void:
 	GameEvents.player_vehicle_changed.connect(_on_vehicle_changed)
 	GameEvents.vehicle_speed_changed.connect(func(kmh: float) -> void: _speed.text = "%d km/h" % roundi(kmh))
 	Radio.station_changed.connect(_on_station_changed)
+	Radio.now_playing_changed.connect(func(text: String) -> void: _radio.text = text)
 	Settings.changed.connect(_update_visibility)
 	GameEvents.photo_mode_changed.connect(func(on: bool) -> void:
 		_update_visibility()
@@ -115,7 +116,7 @@ func _on_toast(text: String) -> void:
 
 
 func _on_station_changed(station: RadioStation, is_on: bool) -> void:
-	_radio.text = "♪  %s" % station.get_label() if is_on else ""
+	_radio.text = Radio.source_label() if is_on else ""
 
 
 var _in_vehicle := false
