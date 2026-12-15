@@ -9,6 +9,8 @@ extends Node3D
 ## is_near_house(x, z, r), is_in_lake(x, z, margin), lake_center, world_seed.
 
 const Catalog := preload("res://scripts/discovery/poi_catalog.gd")
+const Lore := preload("res://scripts/discovery/lore.gd")
+const PickupItem := preload("res://scripts/discovery/pickup_item.gd")
 
 ## Průměrná vzdálenost mezi stálými místy podél silnice (m).
 @export var landmark_spacing := Vector2(42.0, 72.0)
@@ -32,6 +34,8 @@ var _t := 0.0
 var _scan_timer := 0.0
 var _moment_timer := 8.0
 var _toast_cooldown := 0.0
+## Index prvního stálého místa každého druhu (tam leží suvenýr / stránka zápisků).
+var _first_of_kind := {}
 
 
 func setup(discovery: Node, world: Node3D, car: Node3D) -> void:
@@ -53,6 +57,11 @@ func setup(discovery: Node, world: Node3D, car: Node3D) -> void:
 	_rng.seed = int(_world.get("world_seed")) + 7700 if _world.get("world_seed") != null else 7700
 	_generate_landmarks()
 	_place_lake_spots()
+	for i in landmarks.size():
+		landmarks[i].index = i
+		if not _first_of_kind.has(landmarks[i].kind):
+			_first_of_kind[landmarks[i].kind] = i
+	discovery.changed.connect(_refresh_extras)
 	print("Místa k objevení: %d podél silnice" % landmarks.size())
 
 
@@ -141,7 +150,7 @@ func _spot_free(p: Vector3, min_gap: float) -> bool:
 func _make_instance(id: String, p: Vector3, b: Basis, is_moment: bool) -> Dictionary:
 	p.y = _world.height_at(p.x, p.z) - 0.08
 	return {kind = id, pos = p, basis = b, node = null, anims = [], seen = false,
-			moment = is_moment, born = _t, seed = _rng.randi(), fixed_y = false}
+			moment = is_moment, born = _t, seed = _rng.randi(), fixed_y = false, index = -1}
 
 
 func _shuffle(arr: Array) -> void:
@@ -174,6 +183,7 @@ func _view_pos() -> Vector3:
 
 func _stream() -> void:
 	var eye := _view_pos()
+	_track_visited(eye)
 	for l: Dictionary in landmarks:
 		var d := eye.distance_to(l.pos)
 		if l.node == null and d < build_distance:
@@ -208,7 +218,64 @@ func _build(inst: Dictionary) -> void:
 		body.add_child(shape)
 		root.add_child(body)
 	inst.node = root
+	if not inst.moment:
+		_add_extras(inst)
 
+
+## Mapa: zapamatuje si, kudy hráč jel (nejbližší vzorek silnice do 30 m).
+func _track_visited(eye: Vector3) -> void:
+	var pts: PackedVector3Array = _world.road_points
+	var best := INF
+	var idx := -1
+	for i in range(0, pts.size(), 2):
+		var d := Vector2(eye.x - pts[i].x, eye.z - pts[i].z).length_squared()
+		if d < best:
+			best = d
+			idx = i
+	if idx >= 0 and best < 900.0:
+		_discovery.mark_visited(idx, pts.size())
+		_discovery.mark_visited((idx + 1) % pts.size(), pts.size())
+
+
+## Suvenýr a stránka zápisků u prvního místa každého druhu.
+func _add_extras(inst: Dictionary) -> void:
+	var root: Node3D = inst.node
+	if root == null or _first_of_kind.get(inst.kind, -1) != inst.get("index", -2):
+		return
+	var on_pier: bool = inst.kind == "pier"
+	if Lore.SOUVENIRS.has(inst.kind) and not _discovery.has_souvenir(inst.kind) \
+			and root.get_node_or_null("Souvenir") == null:
+		var local := Vector3(0.35, 0.42, -2.0) if on_pier else Vector3(1.6, 0, 2.2)
+		_spawn_pickup(root, "Souvenir", "souvenir", inst.kind, local, not on_pier)
+	if _discovery.next_story_kind() == inst.kind and root.get_node_or_null("StoryPage") == null:
+		var local := Vector3(-0.35, 0.42, -3.2) if on_pier else Vector3(-1.6, 0, 2.4)
+		_spawn_pickup(root, "StoryPage", "story", inst.kind, local, not on_pier)
+
+
+func _spawn_pickup(root: Node3D, node_name: String, kind: String, poi_kind: String,
+		local: Vector3, snap_ground: bool) -> void:
+	var item := Node3D.new()
+	item.name = node_name
+	item.set_script(PickupItem)
+	item.kind = kind
+	item.data = poi_kind
+	root.add_child(item)
+	item.position = local
+	if snap_ground:
+		var g := item.global_position
+		g.y = _world.height_at(g.x, g.z) + 0.02
+		item.global_position = g
+	item.picked.connect(func() -> void:
+		if kind == "souvenir":
+			_discovery.collect_souvenir(poi_kind)
+		else:
+			_discovery.collect_story_page())
+
+
+func _refresh_extras() -> void:
+	for l: Dictionary in landmarks:
+		if l.node != null:
+			_add_extras(l)
 
 ## Jednou za instanci: když se k neobjevenému druhu přiblížíš, hra tě jemně upozorní.
 func _check_notice(inst: Dictionary, d: float) -> void:
@@ -221,6 +288,8 @@ func _check_notice(inst: Dictionary, d: float) -> void:
 	if d > notice or not _is_visible(inst):
 		return
 	inst.seen = true
+	if not inst.moment:
+		_discovery.mark_seen(inst.index)
 	if _discovery.is_found(inst.kind) or _toast_cooldown > 0.0:
 		return
 	_toast_cooldown = 9.0
