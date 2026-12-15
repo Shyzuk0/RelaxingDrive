@@ -1,5 +1,5 @@
 extends Node
-## Nastavení hry (autoload "Settings"): kvalita grafiky, hlasitosti, HUD, myš.
+## Nastavení hry (autoload "Settings"): kvalita grafiky, hlasitosti, HUD, zen, myš.
 ## Ukládá se do user://settings.cfg. Kdo chce reagovat na změnu, připojí se
 ## na signál `changed`.
 ##
@@ -16,6 +16,9 @@ const RENDER_SCALE := [0.6, 0.85, 1.0]
 
 var quality: Quality = Quality.MEDIUM
 var hud_visible := true
+## Zen režim: žádné UI ani nápovědy, jen krajina a hudba (klávesa Z / menu).
+var zen_mode := false
+var _hud_before_zen := true
 var mouse_sensitivity := 0.0025
 ## Délka herního dne v minutách.
 var day_length_minutes := 20.0
@@ -71,6 +74,21 @@ func set_volume(bus: String, value: float) -> void:
 
 func set_hud_visible(on: bool) -> void:
 	hud_visible = on
+	# Zobrazení HUDu zen režim ukončí.
+	if on:
+		zen_mode = false
+	_save_and_notify()
+
+
+func set_zen_mode(on: bool) -> void:
+	if on == zen_mode:
+		return
+	zen_mode = on
+	if on:
+		_hud_before_zen = hud_visible
+		hud_visible = false
+	else:
+		hud_visible = _hud_before_zen
 	_save_and_notify()
 
 
@@ -114,6 +132,8 @@ func _save_and_notify() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "quality", quality)
 	cfg.set_value("ui", "hud_visible", hud_visible)
+	cfg.set_value("ui", "zen_mode", zen_mode)
+	cfg.set_value("ui", "hud_before_zen", _hud_before_zen)
 	cfg.set_value("input", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("game", "day_length_minutes", day_length_minutes)
 	for bus in BUSES:
@@ -128,6 +148,8 @@ func _load() -> bool:
 		return false
 	quality = cfg.get_value("graphics", "quality", quality)
 	hud_visible = cfg.get_value("ui", "hud_visible", hud_visible)
+	zen_mode = cfg.get_value("ui", "zen_mode", zen_mode)
+	_hud_before_zen = cfg.get_value("ui", "hud_before_zen", true)
 	mouse_sensitivity = cfg.get_value("input", "mouse_sensitivity", mouse_sensitivity)
 	day_length_minutes = cfg.get_value("game", "day_length_minutes", day_length_minutes)
 	for bus in BUSES:

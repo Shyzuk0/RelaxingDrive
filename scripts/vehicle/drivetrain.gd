@@ -75,10 +75,11 @@ func engagement() -> float:
 
 ## Zkusí zařadit `g`. Bez sešlápnuté spojky to skřípe a nejde to
 ## (vyřazení do neutrálu jde vždycky).
-func try_shift(g: int) -> bool:
+## `force` = bez kontroly spojky (automat řadí sám).
+func try_shift(g: int, force := false) -> bool:
 	if g == gear:
 		return true
-	if g != 0 and clutch < 0.7:
+	if g != 0 and clutch < 0.7 and not force:
 		grind.emit()
 		return false
 	if g > gear_count or g < -1:
