@@ -6,6 +6,9 @@ extends CanvasLayer
 
 const Catalog := preload("res://scripts/discovery/poi_catalog.gd")
 const Sfx := preload("res://scripts/discovery/sfx.gd")
+const UiKit := preload("res://scripts/discovery/ui_kit.gd")
+const FILTER_SHADER := preload("res://shaders/photo_filter.gdshader")
+const FILTERS := ["Bez filtru", "Teplý film", "Černobílý", "Sépie", "Pastel", "Snový", "Modrá hodinka"]
 
 const PHOTO_SIZE := Vector2i(768, 432)
 const ZOOM_MIN := 1.0
@@ -19,6 +22,7 @@ const CENTER_TOLERANCE_MAX := 0.3
 
 var aiming := false
 var zoom := 1.0
+var filter := 0
 
 var _discovery: Node
 var _frame: Control
@@ -39,6 +43,10 @@ var _cur_fov := 70.0
 var _target: Dictionary = {}
 var _detect_timer := 0.0
 var _aim_blend := 0.0
+var _live_filter: ColorRect
+var _filter_vp: SubViewport
+var _filter_rect: TextureRect
+var _preview_stars: Control
 
 
 func setup(discovery: Node) -> void:
@@ -55,6 +63,21 @@ func setup(discovery: Node) -> void:
 	_sub_cam = Camera3D.new()
 	_sub.add_child(_sub_cam)
 	_sub_cam.current = true
+	# Druhý SubViewport: přes hotovou fotku přetáhne filtr (shader) a vrátí obrázek.
+	_filter_vp = SubViewport.new()
+	_filter_vp.name = "FilterViewport"
+	_filter_vp.size = PHOTO_SIZE
+	_filter_vp.disable_3d = true
+	_filter_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_filter_vp)
+	_filter_rect = TextureRect.new()
+	_filter_rect.size = Vector2(PHOTO_SIZE)
+	_filter_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var fm := ShaderMaterial.new()
+	fm.shader = FILTER_SHADER
+	fm.set_shader_parameter("from_screen", false)
+	_filter_rect.material = fm
+	_filter_vp.add_child(_filter_rect)
 	discovery.changed.connect(_update_hint)
 	Settings.changed.connect(_update_hint)
 	GameEvents.photo_mode_changed.connect(func(_on: bool) -> void: _update_hint())
@@ -77,6 +100,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_shoot()
 	elif aiming and event.is_action_released("camera_shoot"):
+		get_viewport().set_input_as_handled()
+	elif aiming and event.is_action_pressed("camera_filter"):
+		filter = (filter + 1) % FILTERS.size()
+		(_live_filter.material as ShaderMaterial).set_shader_parameter("mode", filter)
 		get_viewport().set_input_as_handled()
 	elif aiming and event.is_action_pressed("camera_zoom_in"):
 		zoom = clampf(zoom * 1.15, ZOOM_MIN, ZOOM_MAX)
@@ -101,6 +128,7 @@ func _process(delta: float) -> void:
 		_set_aiming(false)
 	_aim_blend = move_toward(_aim_blend, 1.0 if aiming else 0.0, delta * 6.0)
 	_frame.visible = _aim_blend > 0.01
+	_live_filter.visible = aiming and filter != 0
 	_frame.modulate.a = _aim_blend
 	_update_camera_fov(delta)
 	if aiming:
@@ -118,7 +146,7 @@ func _process(delta: float) -> void:
 			if not _discovery.is_found(_target.kind):
 				title += "   (nové!)"
 		_target_label.text = title
-		_info_label.text = "zoom %.1f×    ·    levé tlačítko vyfotit    ·    kolečko zoom" % zoom
+		_info_label.text = "zoom %.1f×   ·   filtr: %s (Tab)   ·   levé tlačítko vyfotit   ·   kolečko zoom" % [zoom, FILTERS[filter]]
 
 
 ## Zoom = užší zorné pole aktivní kamery. Původní hodnotu po puštění vrátíme.
@@ -190,7 +218,9 @@ func _find_target() -> Dictionary:
 		var score := 1.0 - off.length() / max_off
 		if score > best_score:
 			best_score = score
-			best = c
+			best = c.duplicate()
+			best.centered = score
+			best.screen_r = screen_r
 	return best
 
 
@@ -220,6 +250,8 @@ func _shoot() -> void:
 	_sub.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if img and img.is_empty():
 		img = null
+	if img and filter != 0:
+		img = await _apply_filter(img)
 	if img:
 		img.convert(Image.FORMAT_RGB8)
 
@@ -227,9 +259,61 @@ func _shoot() -> void:
 	_flash.color.a = 0.85
 	create_tween().tween_property(_flash, "color:a", 0.0, 0.45)
 
-	var photo: Dictionary = _discovery.add_photo(img, kind_id)
+	var extra := {filter = FILTERS[filter], stars = 0, tags = []}
+	if kind_id != "":
+		var tags := _moment_tags()
+		extra.tags = tags
+		extra.stars = _rate(target, tags)
+	var photo: Dictionary = _discovery.add_photo(img, kind_id, extra)
 	_show_preview(photo)
 	_busy = false
+
+
+func _apply_filter(img: Image) -> Image:
+	_filter_rect.texture = ImageTexture.create_from_image(img)
+	(_filter_rect.material as ShaderMaterial).set_shader_parameter("mode", filter)
+	_filter_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var out := _filter_vp.get_texture().get_image()
+	_filter_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	return out if out and not out.is_empty() else img
+
+
+## Co dělá záběr výjimečným (vzácná verze fotky).
+static func _moment_tags() -> Array:
+	var tags := []
+	var t := Clock.time
+	var w: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Weather")
+	var night := Clock.is_night()
+	if night:
+		tags.append("v noci")
+	elif (t >= 5.5 and t <= 8.0) or (t >= 17.5 and t <= 20.3):
+		tags.append("ve zlaté hodince")
+	if w:
+		if w.rain > 0.5:
+			tags.append("v dešti")
+		if w.snow > 0.5 or w.snow_cover > 0.6:
+			tags.append("ve sněhu")
+		if w.fog > 0.6:
+			tags.append("v mlze")
+		if w.state == w.State.AFTER_RAIN and Clock.get_daylight() > 0.6:
+			tags.append("s duhou")
+		if w.season == w.Season.WINTER and night:
+			tags.append("s polární září")
+	return tags
+
+
+## Hodnocení 1–3 hvězdičky: kompozice (střed, velikost v záběru) a výjimečná chvíle.
+static func _rate(target: Dictionary, tags: Array) -> int:
+	var centered: float = target.get("centered", 0.0)
+	var r: float = target.get("screen_r", 0.0)
+	var stars := 1
+	if centered >= 0.5 and r >= 0.2:
+		stars += 1
+	if (centered >= 0.8 and r >= 0.28 and r <= 0.95) or not tags.is_empty():
+		stars += 1
+	return mini(stars, 3)
 
 
 func _show_preview(photo: Dictionary) -> void:
@@ -240,11 +324,21 @@ func _show_preview(photo: Dictionary) -> void:
 		text = Catalog.kind(photo.kind).name
 		if photo.get("first", false):
 			text = "Nový zápis: " + text
+	var tags: Array = photo.get("tags", [])
+	if not tags.is_empty():
+		text += "\nVzácný snímek: " + ", ".join(tags)
 	if not _discovery.has_journal:
 		text += "\n(deník leží v autě na sedadle spolujezdce)"
 	else:
 		text += "\nuloženo do deníku (B)"
 	_preview_label.text = text
+	if _preview_stars:
+		_preview_stars.queue_free()
+		_preview_stars = null
+	if int(photo.get("stars", 0)) > 0:
+		_preview_stars = UiKit.stars(int(photo.stars), 3, 22.0)
+		_preview_stars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_preview_label.get_parent().add_child(_preview_stars)
 	if _preview_tween:
 		_preview_tween.kill()
 	_preview.modulate.a = 0.0
@@ -270,6 +364,17 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+
+	# Živý náhled filtru v hledáčku (čte obrazovku).
+	_live_filter = ColorRect.new()
+	_live_filter.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_live_filter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lm := ShaderMaterial.new()
+	lm.shader = FILTER_SHADER
+	lm.set_shader_parameter("from_screen", true)
+	_live_filter.material = lm
+	_live_filter.visible = false
+	root.add_child(_live_filter)
 
 	_frame = Control.new()
 	_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -314,6 +419,8 @@ func _build_ui() -> void:
 	_preview.anchor_bottom = 1.0
 	_preview.offset_left = -360
 	_preview.offset_top = -300
+	_preview.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_preview.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_preview.offset_right = -40
 	_preview.offset_bottom = -90
 	_preview.pivot_offset = Vector2(160, 105)

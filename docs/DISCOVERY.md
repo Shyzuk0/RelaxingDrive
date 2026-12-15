@@ -18,6 +18,13 @@ Do auta, domu ani HUD se nesahá – foťák a deník se do nich přidají z kó
    a v záběru je dost velké – věc daleko v pozadí se nepočítá. Ladí se konstantami
    `MIN_SCREEN_RADIUS` a `CENTER_TOLERANCE_*` v `photo_camera.gd`.
 6. **B** otevře deník (hra se pozastaví), **A/D** nebo šipky listují, **B/Esc** zavře.
+7. **Hvězdičky za záběr** (1–3): kompozice (střed, velikost) a výjimečná chvíle.
+   **Vzácné verze**: v noci, ve zlaté hodince, v dešti, ve sněhu, v mlze, s duhou, s polární září.
+8. **Filtry**: v hledáčku **Tab** (teplý film, černobílý, sépie, pastel, snový, modrá hodinka).
+9. **Mapa** v deníku se kreslí sama – jen projeté silnice, viděná a vyfocená místa.
+10. **Suvenýry** (23) leží na kamenném podstavci u prvního místa každého druhu (E).
+11. **Zápisky starého mapaře** (8 listů) – malý příběh kraje. Každý list prozradí, kde je další.
+12. **Souhvězdí** (6): v noci dalekohled u domu (E), míř chvíli na obrazec. E/Esc konec.
 
 ## Soubory (`scripts/discovery/`)
 - `discovery.gd` – stav (máš foťák/deník, fotky, den cesty), ukládání, klávesy, sebrání věcí.
@@ -27,6 +34,9 @@ Do auta, domu ani HUD se nesahá – foťák a deník se do nich přidají z kó
 - `journal_ui.gd` – kniha.
 - `pickup_item.gd` – foťák a deník jako věci ke sebrání.
 - `sfx.gd` – generované zvuky (spoušť, stránka, cinknutí).
+- `lore.gd` – suvenýry, zápisky mapaře a souhvězdí (texty a data).
+- `stargazing.gd` – pohled dalekohledem a hledání souhvězdí.
+- `ui_kit.gd` – kreslené hvězdičky. Filtry: `shaders/photo_filter.gdshader`.
 
 ## Ukládání
 `user://discovery/journal.json` + `photo_XXXX.png`. Na Windows je `user://` v

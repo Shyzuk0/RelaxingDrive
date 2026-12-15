@@ -6,6 +6,8 @@ extends CanvasLayer
 
 const Catalog := preload("res://scripts/discovery/poi_catalog.gd")
 const Sfx := preload("res://scripts/discovery/sfx.gd")
+const Lore := preload("res://scripts/discovery/lore.gd")
+const UiKit := preload("res://scripts/discovery/ui_kit.gd")
 
 const BOOK_SIZE := Vector2(1280, 760)
 const PAGE_SIZE := Vector2(600, 710)
@@ -135,9 +137,12 @@ func _spread_count() -> int:
 # --- Obsah ---------------------------------------------------------------------------
 
 func _rebuild_pages() -> void:
-	_pages = [{type = "intro"}, {type = "contents"}]
+	_pages = [{type = "intro"}, {type = "contents"}, {type = "map"}, {type = "souvenirs"}]
 	for k: String in _discovery.kinds_found:
 		_pages.append({type = "entry", kind = k})
+	for i in _discovery.story_pages:
+		_pages.append({type = "story", index = i})
+	_pages.append({type = "sky"})
 	var free: Array = _discovery.photos_of("")
 	for i in range(0, free.size(), 4):
 		_pages.append({type = "album", photos = free.slice(i, i + 4)})
@@ -170,6 +175,14 @@ func _fill_page(root: Control, page: Dictionary) -> void:
 			_fill_album(root, page.photos)
 		"cassettes":
 			_fill_cassettes(root)
+		"map":
+			_fill_map(root)
+		"souvenirs":
+			_fill_souvenirs(root)
+		"story":
+			_fill_story(root, page.index)
+		"sky":
+			_fill_sky(root)
 		"blank":
 			var l := _text(root, "Tady je ještě místo\nna další cesty…", 20, Vector2(0, 300), PAGE_SIZE.x, INK_SOFT)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -201,13 +214,16 @@ func _fill_intro(root: Control) -> void:
 		doodle.draw_circle(Vector2(60, 34), 10.0, Color(PEN, 0.25)))
 	root.add_child(doodle)
 	_line(root, 340.0)
-	var stats := "Den cesty:  %d\nObjevená místa:  %d z %d\nFotek celkem:  %d" % [
-		_discovery.day, found, total, _discovery.photos.size()]
-	_text(root, stats, 22, Vector2(60, 370), PAGE_SIZE.x - 120, INK)
-	_text(root, "Kdykoli uvidíš něco hezkého, vyfoť to. Drž pravé tlačítko myši, " +
-			"levým cvakneš. Každé nové místo dostane v deníku vlastní stránku – " +
-			"a podél cest jich je spousta.", 17, Vector2(60, 500), PAGE_SIZE.x - 120, INK_SOFT)
-	var nav := _text(root, "A / D listovat   ·   B zavřít", 15, Vector2(0, 660), PAGE_SIZE.x, INK_SOFT)
+	var stats := "Den cesty:  %d\nObjevená místa:  %d z %d\nHvězdičky za záběry:  %d z %d\nSuvenýry:  %d z %d\nZápisky mapaře:  %d z %d\nSouhvězdí:  %d z %d" % [
+		_discovery.day, found, total, _discovery.total_stars(), total * 3,
+		_discovery.souvenirs.size(), Lore.SOUVENIRS.size(),
+		_discovery.story_pages, Lore.STORY.size(),
+		_discovery.constellations.size(), Lore.CONSTELLATIONS.size()]
+	_text(root, stats, 19, Vector2(60, 362), PAGE_SIZE.x - 120, INK)
+	_text(root, "Drž pravé tlačítko myši a levým cvakni. Tab mění filtr. " +
+			"Míř přesně a počkej na hezkou chvíli – za dobrý záběr jsou hvězdičky.",
+			16, Vector2(60, 560), PAGE_SIZE.x - 120, INK_SOFT)
+	var nav := _text(root, "A / D listovat   ·   B zavřít", 15, Vector2(0, 672), PAGE_SIZE.x, INK_SOFT)
 	nav.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -243,12 +259,26 @@ func _fill_entry(root: Control, kind_id: String) -> void:
 	var type_name := {landmark = "místo u cesty", moment = "setkání na cestě", lake = "u jezírka"}
 	_text(root, str(type_name.get(k.type, "")).to_upper(), 13, Vector2(40, 30), 400, ACCENT)
 	_text(root, k.name, 30, Vector2(40, 48), PAGE_SIZE.x - 80, INK)
-	var latest: Dictionary = shots.back() if not shots.is_empty() else {}
+	var latest: Dictionary = {}
+	for p: Dictionary in shots:
+		if latest.is_empty() or int(p.get("stars", 1)) >= int(latest.get("stars", 1)):
+			latest = p
+	var st := UiKit.stars(int(latest.get("stars", 1)), 3, 22.0)
+	st.position = Vector2(PAGE_SIZE.x - 44 - st.size.x, 58)
+	root.add_child(st)
 	var tilt := deg_to_rad(float(hash(kind_id) % 5 - 2) * 0.8)
 	_polaroid(root, latest, Vector2(44, 108), Vector2(512, 288), tilt,
 			"Den %d · %s" % [latest.get("day", 1), latest.get("time", "")] if not latest.is_empty() else "")
 	var desc := _text(root, k.desc, 18, Vector2(44, 470), PAGE_SIZE.x - 88, INK)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tags: Array = latest.get("tags", [])
+	var notes: Array[String] = []
+	if not tags.is_empty():
+		notes.append("Vzácný snímek: " + ", ".join(tags))
+	if str(latest.get("filter", "Bez filtru")) != "Bez filtru":
+		notes.append("Filtr: " + str(latest.filter))
+	if not notes.is_empty():
+		_text(root, "   ·   ".join(notes), 14, Vector2(44, 548), PAGE_SIZE.x - 88, ACCENT)
 	if shots.size() > 1:
 		_text(root, "Další snímky (%d)" % (shots.size() - 1), 14, Vector2(44, 588), 300, INK_SOFT)
 		var others := shots.slice(maxi(0, shots.size() - 5), shots.size() - 1)
@@ -275,6 +305,155 @@ func _fill_album(root: Control, photos: Array) -> void:
 		var pos := Vector2(40 + (i % 2) * 272, 112 + (i / 2) * 290)
 		var tilt := deg_to_rad(float((p.id * 7) % 5 - 2) * 1.1)
 		_polaroid(root, p, pos, Vector2(236, 133), tilt, "Den %d · %s" % [p.day, p.time])
+
+
+func _fill_souvenirs(root: Control) -> void:
+	_text(root, "Suvenýry z cest", 30, Vector2(40, 36), PAGE_SIZE.x - 80, INK)
+	_line(root, 86.0)
+	var ids := Lore.SOUVENIRS.keys()
+	var half := ceili(ids.size() / 2.0)
+	for i in ids.size():
+		var id: String = ids[i]
+		var pos := Vector2(40 + (i / half) * 270, 102 + (i % half) * 44)
+		var has: bool = _discovery.has_souvenir(id)
+		var s: Dictionary = Lore.SOUVENIRS[id]
+		var dot := ColorRect.new()
+		dot.color = s.color if has else Color(INK_SOFT, 0.25)
+		dot.size = Vector2(12, 12)
+		dot.position = pos + Vector2(0, 6)
+		root.add_child(dot)
+		var l := _text(root, s.name if has else "·  ·  ·", 15, pos + Vector2(20, 0), 240, INK if has else Color(INK_SOFT, 0.6))
+		l.clip_text = true
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if has:
+			var d := _text(root, Catalog.kind(id).get("name", ""), 11, pos + Vector2(20, 20), 240, INK_SOFT)
+			d.autowrap_mode = TextServer.AUTOWRAP_OFF
+			d.clip_text = true
+	var foot := _text(root, "Suvenýry leží u míst podél cest – na malém kamenném podstavci.", 14,
+			Vector2(40, 640), PAGE_SIZE.x - 80, INK_SOFT)
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _fill_story(root: Control, index: int) -> void:
+	_text(root, "ZÁPISKY STARÉHO MAPAŘE", 13, Vector2(44, 30), 400, ACCENT)
+	_text(root, "List %d" % (index + 1), 30, Vector2(44, 48), PAGE_SIZE.x - 88, INK)
+	_line(root, 98.0)
+	var body := _text(root, Lore.STORY[index].text, 20, Vector2(52, 124), PAGE_SIZE.x - 104, PEN)
+	body.add_theme_constant_override("line_spacing", 10)
+	if index == _discovery.story_pages - 1 and _discovery.story_pages < Lore.STORY.size():
+		var hint := _text(root, "(další list ještě nemáš)", 14, Vector2(44, 650), PAGE_SIZE.x - 88, INK_SOFT)
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func _fill_sky(root: Control) -> void:
+	_text(root, "Souhvězdí", 30, Vector2(40, 36), PAGE_SIZE.x - 80, INK)
+	_line(root, 86.0)
+	var cs := Lore.CONSTELLATIONS
+	for i in cs.size():
+		var c: Dictionary = cs[i]
+		var found: bool = _discovery.constellations.has(c.id)
+		var cell := Control.new()
+		cell.position = Vector2(40 + (i % 2) * 270, 100 + (i / 2) * 180)
+		cell.size = Vector2(250, 170)
+		cell.draw.connect(func() -> void:
+			var center := Vector2(125, 70)
+			var pts: Array[Vector2] = []
+			for sv: Vector2 in c.stars:
+				pts.append(center + Vector2(sv.x, -sv.y) * 5.5)
+			if found:
+				for pair: Array in c.lines:
+					cell.draw_line(pts[pair[0]], pts[pair[1]], Color(PEN, 0.6), 1.5, true)
+				for p in pts:
+					cell.draw_circle(p, 3.5, PEN)
+			else:
+				cell.draw_string(ThemeDB.fallback_font, center + Vector2(-8, 12), "?",
+						HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color(INK_SOFT, 0.4)))
+		root.add_child(cell)
+		var name_l := _text(cell, c.name if found else "·  ·  ·", 15, Vector2(0, 128), 250, INK if found else INK_SOFT)
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var foot := _text(root, "Hledej je v noci dalekohledem u domu.", 14, Vector2(40, 650), PAGE_SIZE.x - 80, INK_SOFT)
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+## Mapa, která se kreslí: jen projeté úseky silnice, viděná místa a domov.
+func _fill_map(root: Control) -> void:
+	_text(root, "Mapa kraje", 30, Vector2(40, 36), PAGE_SIZE.x - 80, INK)
+	_line(root, 86.0)
+	var pm = _discovery.poi_manager
+	var world = pm._world if pm else null
+	if world == null or not ("road_points" in world):
+		return
+	var pts: PackedVector3Array = world.road_points
+	var visited: PackedByteArray = _discovery.visited
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in pts:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.z))
+	var span := maxf(hi.x - lo.x, hi.y - lo.y) * 1.12
+	var mid := (lo + hi) * 0.5
+	var area := Rect2(50, 100, 500, 500)
+	var to_page := func(x: float, z: float) -> Vector2:
+		return area.position + (Vector2(x, z) - mid + Vector2(span, span) * 0.5) / span * area.size
+	var map := Control.new()
+	map.size = PAGE_SIZE
+	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var count := 0
+	for b in visited:
+		count += b
+	map.draw.connect(func() -> void:
+		# Jezírko a domov
+		if "lake_center" in world:
+			var lc: Vector2 = world.lake_center
+			var lp: Vector2 = to_page.call(lc.x, lc.y)
+			var lr: float = 42.0 / span * area.size.x
+			map.draw_circle(lp, lr, Color("9cc4dd", 0.55))
+			map.draw_arc(lp, lr, 0.0, TAU, 32, Color(PEN, 0.5), 1.5, true)
+		if world.has_method("house_xz"):
+			var h: Vector2 = world.house_xz()
+			var hp: Vector2 = to_page.call(h.x, h.y)
+			map.draw_colored_polygon(PackedVector2Array([hp + Vector2(-7, 2), hp + Vector2(0, -7), hp + Vector2(7, 2)]), ACCENT)
+			map.draw_rect(Rect2(hp + Vector2(-5, 2), Vector2(10, 7)), ACCENT)
+			map.draw_string(ThemeDB.fallback_font, hp + Vector2(10, 6), "domov", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK_SOFT)
+		# Projeté úseky silnice perem (s lehkým "ručním" chvěním)
+		var n := pts.size()
+		var run := PackedVector2Array()
+		for i in n + 1:
+			var j: int = i % n
+			var on: bool = j < visited.size() and visited[j] == 1
+			if on:
+				var w: Vector2 = Vector2(sin(j * 1.7), cos(j * 2.3)) * 0.8
+				run.append(to_page.call(pts[j].x, pts[j].z) + w)
+			if (not on or i == n) and run.size() > 1:
+				map.draw_polyline(run, PEN, 3.0, true)
+			if not on:
+				run = PackedVector2Array()
+		# Viděná místa: plné = vyfocené, prázdné = zatím ne
+		if pm:
+			for l: Dictionary in pm.landmarks:
+				if not _discovery.seen_landmarks.has(int(l.index)):
+					continue
+				var mp: Vector2 = to_page.call(l.pos.x, l.pos.z)
+				if _discovery.is_found(l.kind):
+					map.draw_circle(mp, 4.5, ACCENT)
+				else:
+					map.draw_arc(mp, 4.5, 0.0, TAU, 12, ACCENT, 1.5, true)
+		# Kde jsi teď
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var cp: Vector2 = to_page.call(cam.global_position.x, cam.global_position.z)
+			map.draw_circle(cp, 6.0, Color("d94f4f"))
+			map.draw_arc(cp, 9.0, 0.0, TAU, 16, Color("d94f4f", 0.5), 1.5, true)
+		# Sever
+		var np := Vector2(area.end.x - 20, area.position.y + 10)
+		map.draw_line(np + Vector2(0, 22), np, INK, 2.0, true)
+		map.draw_colored_polygon(PackedVector2Array([np, np + Vector2(-5, 9), np + Vector2(5, 9)]), INK)
+		map.draw_string(ThemeDB.fallback_font, np + Vector2(-5, 40), "S", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, INK))
+	root.add_child(map)
+	var pct := roundi(100.0 * count / maxf(1.0, pts.size()))
+	var foot := _text(root, "Projeto %d %% silnic   ·   ● vyfocené místo   ○ zatím jen viděné" % pct,
+			14, Vector2(40, 640), PAGE_SIZE.x - 80, INK_SOFT)
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _fill_cassettes(root: Control) -> void:
