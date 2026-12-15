@@ -24,7 +24,9 @@ scripts/
   world/       world.gd (terén, silnice, jezírko, lampy), vegetation.gd (stromy, tráva,
                květiny, kameny), clouds.gd, day_night_cycle.gd, fireflies.gd
   player/      hráč pěšky (první osoba)
-  vehicle/     auto (VehicleBody3D), engine_sound.gd
+  vehicle/     auto (VehicleBody3D) – car.gd (vstup, kamera z kabiny, světla, páka),
+               drivetrain.gd (motor, spojka, manuál 1–5/6 + R), car_model.gd (vzhled
+               karoserie + interiér v kódu), gear_overlay.gd (schéma H), engine_sound.gd
   house/       skořápka domu (CSG v kódu) + nábytek
   interaction/ Interactable – komponenta pro všechno, co jde použít klávesou E
   interactables/ konkrétní věci (lampa, postel, rádio, kafe, dveře, dalekohled)
@@ -80,6 +82,17 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   `--rendering-driver opengl3` a skriptem, který po pár snímcích uloží
   `get_viewport().get_texture().get_image()`.
 - Ověřeno: auto jede po +Z (kladný `engine_force` = dopředu).
+
+## Auto (manuál, první osoba)
+- Řízení z kabiny (`CockpitCamera`), C přepne na kameru zvenku. Řidič sedí na +X.
+- Ovládání: W plyn, mezerník/S brzda, Shift spojka, X ruční brzda (přepínač),
+  LMB držet = ruka na páce (myš posouvá páku ve schématu H), L světla, V dálková.
+- `gear_count` (5/6), `peak_torque`, `power_scale`, `body_style` jsou exporty na autě;
+  v main.tscn jsou dvě auta (hatchback 5 st., kombi 6 st.).
+- Bez spojky to při řazení skřípe a nezařadí. Motor chcípne při zastavení v převodu;
+  znovu naskočí po sešlápnutí spojky (nebo v neutrálu).
+- Marker `PassengerSeat` = místo na sedadle spolujezdce (deník). V kabině paprsek z očí
+  řidiče najde Interactable a E ho použije (jinak E = další stanice).
 
 ## Známé věci k doladění
 - Ladění auta (pérování, tření, síla motoru) je odhad – dolaď podle pocitu.
