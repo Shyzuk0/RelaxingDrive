@@ -14,6 +14,9 @@ Do auta, domu ani HUD se nesahá – foťák a deník se do nich přidají z kó
 5. **Drž pravé tlačítko myši** = hledáček (kolečko = zoom), **levé tlačítko** = vyfotit.
    Když je místo v rámečku (rohy zezlátnou a nahoře je jeho jméno), fotka se uloží
    do deníku k němu. Jinak jako volný snímek do alba.
+   Místo se uzná jen když na něj míříš středovým křížkem, je blízko (do ~90 m, se zoomem dál)
+   a v záběru je dost velké – věc daleko v pozadí se nepočítá. Ladí se konstantami
+   `MIN_SCREEN_RADIUS` a `CENTER_TOLERANCE_*` v `photo_camera.gd`.
 6. **B** otevře deník (hra se pozastaví), **A/D** nebo šipky listují, **B/Esc** zavře.
 
 ## Soubory (`scripts/discovery/`)
