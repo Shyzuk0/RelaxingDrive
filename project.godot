@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="Relaxing Drive"
-config/description="Klidná řidičská hra – kostra projektu."
-run/main_scene="res://scenes/main.tscn"
+config/description="Klidná řidičská hra."
+run/main_scene="res://scenes/ui/loading_screen.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -24,11 +24,16 @@ Controls="*res://scripts/autoload/controls.gd"
 Clock="*res://scripts/autoload/clock.gd"
 Radio="*res://scripts/autoload/radio.gd"
 Weather="*res://scripts/autoload/weather.gd"
+Game="*res://scripts/autoload/game.gd"
 
 [display]
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+
+[gui]
+
+theme/custom_font="res://resources/ui/nunito.tres"
 
 [layer_names]
 
