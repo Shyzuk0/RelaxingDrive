@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/radio/radio_station.gd" id="1_station"]
+
+[resource]
+script = ExtResource("1_station")
+station_name = "Lesní Lo-fi"
+frequency_mhz = 88.1
+tracks_folder = "res://assets/radio/lesni_lofi"
+chords = [PackedInt32Array(53, 57, 60, 64), PackedInt32Array(50, 53, 57, 60), PackedInt32Array(46, 50, 53, 57), PackedInt32Array(48, 52, 55, 59)]
+chord_seconds = 4.0
+arp_interval = 0.5
+brightness = 0.3
+volume = 0.6
+dj_chance = 0.4

@@ -1,0 +1,7 @@
+# Godot 4
+.godot/
+/android/
+*.tmp
+export_presets.cfg
+build/
+__pycache__/

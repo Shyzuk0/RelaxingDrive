@@ -1,0 +1,38 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/world/day_night_cycle.gd" id="2_daynight"]
+[ext_resource type="Script" path="res://scripts/world/world.gd" id="3_world"]
+[ext_resource type="Script" path="res://scripts/world/fireflies.gd" id="4_fireflies"]
+[ext_resource type="PackedScene" path="res://scenes/house/house.tscn" id="5_house"]
+[ext_resource type="PackedScene" path="res://scenes/vehicle/car.tscn" id="6_car"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="7_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="8_hud"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="9_pause"]
+[ext_resource type="Script" path="res://scripts/audio/ambience.gd" id="10_ambience"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="DayNightCycle" type="Node3D" parent="."]
+script = ExtResource("2_daynight")
+
+[node name="World" type="Node3D" parent="."]
+script = ExtResource("3_world")
+
+[node name="House" parent="." instance=ExtResource("5_house")]
+
+[node name="Car" parent="." instance=ExtResource("6_car")]
+
+[node name="Player" parent="." instance=ExtResource("7_player")]
+
+[node name="Fireflies" type="GPUParticles3D" parent="."]
+script = ExtResource("4_fireflies")
+
+[node name="HUD" parent="." instance=ExtResource("8_hud")]
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("9_pause")
+
+[node name="Ambience" type="Node" parent="."]
+script = ExtResource("10_ambience")

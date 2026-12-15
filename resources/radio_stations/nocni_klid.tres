@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/radio/radio_station.gd" id="1_station"]
+
+[resource]
+script = ExtResource("1_station")
+station_name = "Noční Klid"
+frequency_mhz = 92.4
+tracks_folder = "res://assets/radio/nocni_klid"
+chords = [PackedInt32Array(45, 52, 57, 60), PackedInt32Array(41, 48, 53, 57), PackedInt32Array(43, 50, 55, 59), PackedInt32Array(40, 47, 52, 55)]
+chord_seconds = 6.0
+arp_interval = 0.75
+brightness = 0.6
+volume = 0.6
+night_only = true
+dj_chance = 0.35
