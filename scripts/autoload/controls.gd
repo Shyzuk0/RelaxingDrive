@@ -27,6 +27,11 @@ const BINDINGS := {
 	"handbrake": [KEY_X],
 	"headlights": [KEY_L],
 	"high_beams": [KEY_V],
+	"turn_left": [KEY_1],
+	"hazard": [KEY_2],
+	"turn_right": [KEY_3],
+	"horn": [KEY_G],
+	"wipers": [KEY_N],
 	"exit_vehicle": [KEY_F],
 	"radio_toggle": [KEY_R],
 	"radio_prev": [KEY_Q],
@@ -39,7 +44,7 @@ const BINDINGS := {
 	"debug_time_forward": [KEY_T],
 	# Pohodlí: zen režim, cesta domů (držet), rychlé uložení, nápověda.
 	"zen_mode": [KEY_Z],
-	"travel_home": [KEY_G],
+	"travel_home": [KEY_J],
 	"quick_save": [KEY_F5],
 	"help_toggle": [KEY_F1],
 }
@@ -54,6 +59,8 @@ const GROUPS := [
 	["Auto", [
 		["throttle", "Plyn"], ["brake", "Brzda"], ["clutch", "Spojka"],
 		["handbrake", "Ruční brzda"], ["headlights", "Světla"], ["high_beams", "Dálková"],
+		["turn_left", "Blinkr vlevo"], ["turn_right", "Blinkr vpravo"],
+		["hazard", "Výstražná světla"], ["horn", "Klakson"], ["wipers", "Stěrače"],
 		["camera_toggle", "Kamera zvenku"], ["exit_vehicle", "Vystoupit"],
 	]],
 	["Rádio", [
