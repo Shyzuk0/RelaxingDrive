@@ -28,6 +28,14 @@ var _last_night := -1.0
 var _flash := 0.0
 var _flash_dir := Vector3.RIGHT
 var _rainbow := 0.0
+var _aurora := 0.0
+var _mist := 0.0
+var _last_mist := -1.0
+## Den od spuštění – podle něj se losuje, jestli bude ráno mlha a v noci polární záře.
+var _day := 0
+var _last_time := -1.0
+var _mist_today := 0.0
+var _aurora_tonight := 0.0
 
 
 func _ready() -> void:
@@ -75,6 +83,7 @@ func _ready() -> void:
 	_apply_quality()
 	Settings.changed.connect(_apply_quality)
 	GameEvents.lightning.connect(_on_lightning)
+	GameEvents.season_changed.connect(func(_s: int) -> void: _roll_day())
 	_update(Clock.time)
 
 
@@ -89,10 +98,45 @@ func _apply_quality() -> void:
 func _process(delta: float) -> void:
 	_flash = maxf(_flash - delta * 2.5, 0.0)
 	# Duha: po dešti ve dne, když slunce není moc vysoko ani pod obzorem.
-	var want_rainbow := 1.0 if Weather.state == Weather.State.AFTER_RAIN \
-			and Clock.time > 7.0 and Clock.time < 18.0 else 0.0
+	var t := Clock.time
+	var first := _last_time < 0.0
+	if first or t < _last_time - 12.0:
+		if not first:
+			_day += 1
+		_roll_day()
+	_last_time = t
+	if first:
+		delta = 1000.0  # na začátku hned cílový stav, žádné pomalé najíždění
+	# Duha: po dešti nebo při slábnoucí přeháňce, když slunce svítí a není moc vysoko
+	# (duha je 42° naproti slunci, takže v poledne by byla pod obzorem).
+	var showers := Weather.rain > 0.04 and Weather.rain < 0.45 and Weather.storm < 0.2
+	var daytime := t > 6.8 and t < 18.3
+	var want_rainbow := 1.0 if daytime and (Weather.state == Weather.State.AFTER_RAIN or showers) else 0.0
 	_rainbow = move_toward(_rainbow, want_rainbow, delta / 20.0)
-	_update(Clock.time)
+	# Polární záře: jasné noci, v zimě skoro vždy, jinak jen občas (losuje se každý den).
+	var want_aurora := _aurora_tonight * (1.0 - smoothstep(0.2, 0.6, overcast()))
+	_aurora = move_toward(_aurora, want_aurora, delta / 30.0)
+	# Ranní mlha v údolích: od svítání do dopoledne, ne každý den.
+	var morning := smoothstep(4.0, 5.5, t) * (1.0 - smoothstep(7.6, 9.6, t))
+	_mist = move_toward(_mist, _mist_today * morning * (1.0 - Weather.storm), delta / 10.0)
+	_update(t)
+
+
+func _roll_day() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_day * 7919 + 17)
+	# Mlha: na podzim a na jaře častěji, v létě méně.
+	var mist_chance: float = [0.65, 0.45, 0.85, 0.5][Weather.season]
+	_mist_today = rng.randf_range(0.55, 1.0) if rng.randf() < mist_chance else 0.0
+	if _day == 0:
+		_mist_today = 0.8  # první ráno ať je vidět, jak to vypadá
+	var aurora_chance: float = [0.15, 0.08, 0.2, 0.85][Weather.season]
+	_aurora_tonight = rng.randf_range(0.6, 1.0) if rng.randf() < aurora_chance else 0.0
+
+
+## Síla ranní mlhy (0..1) – pro jiné systémy (zvuky, mraky).
+func mist() -> float:
+	return _mist
 
 
 func _on_lightning(direction: Vector3) -> void:
@@ -143,10 +187,8 @@ func _update(t: float) -> void:
 	_sky_mat.set_shader_parameter("night", night)
 	_sky_mat.set_shader_parameter("overcast", oc)
 	_sky_mat.set_shader_parameter("overcast_color", grey)
-	_sky_mat.set_shader_parameter("rainbow", _rainbow * (1.0 - oc))
-	# Polární záře: jasné zimní noci (a vzácně i jindy).
-	var aurora := 1.0 if Weather.season == Weather.Season.WINTER else 0.0
-	_sky_mat.set_shader_parameter("aurora", aurora * (1.0 - oc))
+	_sky_mat.set_shader_parameter("rainbow", _rainbow * (1.0 - oc * 0.55))
+	_sky_mat.set_shader_parameter("aurora", _aurora * (1.0 - oc))
 	_sky_mat.set_shader_parameter("flash", _flash * (0.6 + 0.4 * sin(_flash * 40.0)))
 	_sky_mat.set_shader_parameter("flash_dir", _flash_dir)
 	RenderingServer.global_shader_parameter_set("night_amount", night)
@@ -155,7 +197,17 @@ func _update(t: float) -> void:
 	_env.ambient_light_energy = lerpf(0.42, 0.6, night) + oc * 0.12 + _flash * 0.8
 	_env.fog_light_color = p.fog
 	_env.fog_density = lerpf(0.0011, 0.0026, night) + fog_amount * 0.011 + Weather.rain * 0.003 \
-			+ Weather.snow * 0.004
+			+ Weather.snow * 0.004 + _mist * 0.0038
+	# Ranní mlha: vrstvy v údolích (valley_mist.gd) + jemný opar dole.
+	_env.fog_height = 2.0
+	_env.fog_height_density = _mist * 0.04
+	if _mist > 0.0:
+		_env.fog_light_color = p.fog.lerp(Color("e6e4ea"), _mist * 0.5 * Clock.get_daylight())
+	if absf(_mist - _last_mist) > 0.002 or (_mist > 0.0 and Engine.get_process_frames() % 10 == 0):
+		_last_mist = _mist
+		var mist_color: Color = (p.fog as Color).lerp(Color("eceaf0").lerp(Color("f4cdb8"), 1.0 - Clock.get_daylight()), 0.7)
+		mist_color = mist_color * lerpf(1.0, 0.75, night)
+		get_tree().call_group("valley_mist", "set_mist", _mist, mist_color)
 	_env.glow_intensity = lerpf(0.5, 1.0, night)
 
 	if absf(night - _last_night) > 0.005:

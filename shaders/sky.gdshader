@@ -66,18 +66,26 @@ vec3 hue(float x) {
 }
 
 vec3 aurora_curtains(vec3 d, float time) {
-	// Zelenofialové "záclony" nízko na severní obloze.
+	// Zelenofialové "záclony" nízko na severní obloze: zvlněný pás se světlejší
+	// spodní hranou, nepravidelné paprsky a slabší druhá vrstva výš.
 	if (d.z > 0.2 || d.y < 0.02) {
 		return vec3(0.0);
 	}
 	float az = atan(d.x, -d.z);
-	float wave = sin(az * 6.0 + time * 0.15) * 0.04 + sin(az * 13.0 - time * 0.27) * 0.02;
-	float base = 0.12 + wave;
-	float band = smoothstep(base - 0.02, base + 0.02, d.y) * (1.0 - smoothstep(base + 0.05, base + 0.35, d.y));
-	float rays = 0.6 + 0.4 * sin(az * 70.0 + time * 0.6 + sin(az * 9.0) * 3.0);
+	float fold = sin(az * 3.0 + time * 0.05) * 0.05 + sin(az * 7.3 - time * 0.11) * 0.025;
+	float base = 0.10 + fold;
+	float band = smoothstep(base - 0.015, base + 0.03, d.y) * (1.0 - smoothstep(base + 0.04, base + 0.32, d.y));
+	float edge = smoothstep(base - 0.015, base + 0.008, d.y) * (1.0 - smoothstep(base + 0.008, base + 0.05, d.y));
+	float rays = 0.55 + 0.25 * sin(az * 41.0 + time * 0.35 + sin(az * 5.0 + time * 0.07) * 4.0)
+			+ 0.2 * sin(az * 97.0 - time * 0.5 + sin(az * 11.0) * 2.0);
+	float pulse = 0.7 + 0.3 * sin(az * 2.0 - time * 0.2);
+	float base2 = 0.24 + sin(az * 4.0 - time * 0.08) * 0.04;
+	float band2 = smoothstep(base2 - 0.02, base2 + 0.04, d.y) * (1.0 - smoothstep(base2 + 0.05, base2 + 0.25, d.y));
 	float side_fade = smoothstep(0.2, -0.4, d.z);
-	vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.55, 0.3, 1.0), smoothstep(base + 0.05, base + 0.3, d.y));
-	return col * band * rays * side_fade * 0.9;
+	vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.55, 0.3, 1.0), smoothstep(base + 0.04, base + 0.28, d.y));
+	vec3 c = col * band * rays * pulse + vec3(0.5, 1.0, 0.7) * edge * 0.5 * pulse
+			+ vec3(0.45, 0.3, 1.0) * band2 * 0.3 * rays;
+	return c * side_fade * 0.85;
 }
 
 void sky() {
