@@ -131,6 +131,10 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   `branch_points` = otevřená cesta s výškou; `_road_dist` je vzdálenost od obou silnic a `_road_y`
   výška nejbližší silnice – terén u silnice ji převezme. Nahoře `lookout_tower.gd`
   (rampy jako neviditelné kolize, `lookout_site`), u odbočky ukazatel.
+- **Řeka** (`world._compute_river`, `river_points`, hladina `RIVER_Y`): z hor přes smyčku
+  (most `bridge.gd`, smyčka se nad řekou zvedne o `BRIDGE_HUMP`) a přes začátek odbočky
+  (brod – asfalt 15 cm pod hladinou) do jezírka. Koryto vyhloubí `_height_formula` podle
+  `_river_dist`; `is_in_lake()` platí i pro řeku (stromy, místa). Šum vody = sound_zone "stream".
 - **Silnice** má vlastní kolizi (`_build_road_path`), terén pod ní je propadlý o `ROAD_SINK`.
 - **LOD**: stromy mají do `KIND_LOD` m detailní model, dál jednoduchý.
 
