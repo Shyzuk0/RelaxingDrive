@@ -12,3 +12,5 @@ chord_seconds = 6.0
 arp_interval = 0.75
 brightness = 0.6
 volume = 0.6
+night_only = true
+dj_chance = 0.35

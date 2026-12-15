@@ -18,24 +18,31 @@ texty ve hře česky, identifikátory v kódu anglicky, komentáře česky.
 scenes/        .tscn – co jde ladit v editoru (hráč, auto, dům, věci, HUD, main)
 scripts/
   autoload/    Settings (kvalita, hlasitost, HUD; ukládá se), GameEvents (signály),
-               Controls (klávesy), Clock (čas), Radio
-  audio/       ambience.gd – generované zvuky přírody (vítr, ptáci, cvrčci)
+               Controls (klávesy), Clock (čas), Radio (rádio, kazeťák, sbírka), Weather
+  audio/       ambience.gd – zvuky prostředí (biom, počasí, období, auto/dům), kroky,
+               hrom, rozmístění kazet; sound_zone.gd – místo se zvukem (potok, vesnice…)
   world/       world.gd (terén, biomy, silnice, jezírko, lampy), vegetation.gd (stromy,
                keře, kameny, levandule, slunečnice, tráva, květiny – podle biomu),
                scenery.gd (okolí domu, větrný mlýn, ohrady), weather_fx.gd (částice
                počasí, barvy období, vinětace), clouds.gd, day_night_cycle.gd, fireflies.gd
   player/      hráč pěšky (první osoba)
-  vehicle/     auto (VehicleBody3D), engine_sound.gd
+  vehicle/     auto (VehicleBody3D) – car.gd (vstup, kamera z kabiny, světla, páka),
+               drivetrain.gd (motor, spojka, manuál 1–5/6 + R), car_model.gd (vzhled
+               karoserie + interiér v kódu), gear_overlay.gd (schéma H), engine_sound.gd
   house/       skořápka domu (CSG v kódu) + nábytek
   interaction/ Interactable – komponenta pro všechno, co jde použít klávesou E
   interactables/ konkrétní věci (lampa, postel, rádio, kafe, dveře, dalekohled)
   ui/          HUD, pause_menu.gd (Esc)
   util/        MeshKit – placeholder tvary a sdílené materiály
+  discovery/   foťák, cestovní deník a místa k objevení – viz docs/DISCOVERY.md
 shaders/       sky (obloha, hvězdy, měsíc, duha, polární záře, blesk), terrain, grass
                (tráva kolem kamery), foliage (stromy a rostliny), road, water, clouds,
                weather_particle, vignette; palette.gdshaderinc = sdílené barvy krajiny
-resources/radio_stations/  .tres stanice
-assets/radio/<stanice>/    sem patří hudba (.ogg)
+resources/radio_stations/  .tres stanice (noční, místní: night_only, is_local, home_biomes…)
+assets/radio/<stanice>/    skladby (.ogg), dj/ = hlášky moderátora, tracks.json = názvy skladeb
+assets/music/              kazety (kazeta_*.ogg) a gramofonové desky (deska_*.ogg)
+assets/sfx/                zvuky (*_loop.ogg = smyčky)
+tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz README tam)
 ```
 
 ## Konvence
@@ -51,7 +58,13 @@ assets/radio/<stanice>/    sem patří hudba (.ogg)
 - **Cokoli, co má reagovat na noc:** `add_to_group("night_lights")` a metoda
   `set_night(night: float)` (0 = den, 1 = noc).
 - **Nová klávesa:** přidat do `BINDINGS` v `scripts/autoload/controls.gd`.
-- **Nová stanice:** zkopírovat `.tres` v `resources/radio_stations/`.
+- **Nová stanice:** zkopírovat `.tres` v `resources/radio_stations/`, skladby do
+  `assets/radio/<stanice>/`, hlášky do `.../dj/` (názvy viz `tools/audio_gen/build_dj.py`).
+- **Zvuky:** hudba přes sběrnici `Music`, příroda `AmbienceOutside` (tlumí se filtrem
+  v zavřeném autě / v domě, posílá do `Ambience`), ostatní `Effects`.
+  Zvuky jsou vygenerované, ne nahrané – přegenerovat jde skripty v `tools/audio_gen/`.
+- **Kazeta ve světě:** `scenes/interactables/cassette.tscn` s `cassette_id` = název
+  souboru v `assets/music/` bez `.ogg`. Sebrání vyšle `GameEvents.cassette_found`.
 - Placeholder grafika je stavěná v kódu přes `MeshKit`. Při výměně za model
   (.glb) vlož model do scény a smaž placeholder volání.
 - **Výkon:** `Settings.quality` (LOW/MEDIUM/HIGH, v menu nebo `-- --low/--medium/--high`).
@@ -93,6 +106,17 @@ assets/radio/<stanice>/    sem patří hudba (.ogg)
   `--rendering-driver opengl3` a skriptem, který po pár snímcích uloží
   `get_viewport().get_texture().get_image()`.
 - Ověřeno: auto jede po +Z (kladný `engine_force` = dopředu).
+
+## Auto (manuál, první osoba)
+- Řízení z kabiny (`CockpitCamera`), C přepne na kameru zvenku. Řidič sedí na +X.
+- Ovládání: W plyn, mezerník/S brzda, Shift spojka, X ruční brzda (přepínač),
+  LMB držet = ruka na páce (myš posouvá páku ve schématu H), L světla, V dálková.
+- `gear_count` (5/6), `peak_torque`, `power_scale`, `body_style` jsou exporty na autě;
+  v main.tscn jsou dvě auta (hatchback 5 st., kombi 6 st.).
+- Bez spojky to při řazení skřípe a nezařadí. Motor chcípne při zastavení v převodu;
+  znovu naskočí po sešlápnutí spojky (nebo v neutrálu).
+- Marker `PassengerSeat` = místo na sedadle spolujezdce (deník). V kabině paprsek z očí
+  řidiče najde Interactable a E ho použije (jinak E = další stanice).
 
 ## Známé věci k doladění
 - Ladění auta (pérování, tření, síla motoru) je odhad – dolaď podle pocitu.
