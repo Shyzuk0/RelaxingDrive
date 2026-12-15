@@ -113,7 +113,8 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   LMB držet = ruka na páce (myš posouvá páku ve schématu H), L světla, V dálková.
 - `gear_count` (5/6), `peak_torque`, `power_scale`, `body_style` jsou exporty na autě;
   v main.tscn jsou dvě auta (hatchback 5 st., kombi 6 st.).
-- Bez spojky to při řazení skřípe a nezařadí. Motor chcípne při zastavení v převodu;
+- Bez spojky to při řazení skřípe a nezařadí. Na moc nízký převod (nad 115 % omezovače) to nepustí.
+- Auto má `linear_damp = 0` (výchozí tlumení projektu brzdilo ~3 kN); odpor = `air_drag` + `rolling_resistance`. Motor chcípne při zastavení v převodu;
   znovu naskočí po sešlápnutí spojky (nebo v neutrálu).
 - Marker `PassengerSeat` = místo na sedadle spolujezdce (deník). V kabině paprsek z očí
   řidiče najde Interactable a E ho použije (jinak E = další stanice).

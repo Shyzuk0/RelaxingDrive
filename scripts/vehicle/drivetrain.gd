@@ -15,17 +15,21 @@ signal started
 signal gear_changed(gear: int)
 ## Pokus zařadit bez spojky (skřípání).
 signal grind
+## Pokus podřadit na převod, na který se jede moc rychle.
+signal over_rev
 
 ## Převodové poměry. Index 0 = zpátečka (záporná), 1..6 = rychlosti.
-const RATIOS := [-3.3, 3.6, 2.15, 1.45, 1.1, 0.9, 0.76]
-const FINAL_DRIVE := 4.1
+## Při 6000 ot/min to dělá zhruba: 1 = 45, 2 = 75, 3 = 105, 4 = 135,
+## 5 = 165, 6 = 190 km/h (zpátečka asi 45 km/h).
+const RATIOS := [-3.5, 3.5, 2.1, 1.5, 1.16, 0.95, 0.82]
+const FINAL_DRIVE := 5.45
 const EFFICIENCY := 0.85
 ## Setrvačnost motoru (kg·m²).
 const ENGINE_INERTIA := 0.22
 
 var gear_count := 5
 var idle_rpm := 850.0
-var redline_rpm := 5800.0
+var redline_rpm := 6000.0
 var stall_rpm := 350.0
 ## Kolik Nm spojka přenese, než začne prokluzovat.
 var clutch_capacity := 200.0
@@ -43,6 +47,7 @@ var throttle := 0.0    ## 0..1 (vyhlazený)
 var _stall_timer := 0.0
 var _restart_timer := 0.0
 var _starting := 0.0
+var _last_speed := 0.0
 
 
 func start_engine() -> void:
@@ -78,6 +83,15 @@ func try_shift(g: int) -> bool:
 		return false
 	if g > gear_count or g < -1:
 		return false
+	# Pojistka: na moc nízký převod (nebo zpátečku za jízdy) to nepustí.
+	if g != 0:
+		var old := gear
+		gear = g
+		var target := wheel_rpm(_last_speed)
+		gear = old
+		if target > redline_rpm * 1.15 or target < -300.0:
+			over_rev.emit()
+			return false
 	gear = g
 	gear_changed.emit(gear)
 	return true
@@ -101,6 +115,7 @@ func torque_curve(r: float) -> float:
 
 ## Jeden krok simulace. Vrací sílu na kola v N (kladná = dopředu, celkem pro auto).
 func update(delta: float, throttle_in: float, clutch_in: float, forward_speed: float) -> float:
+	_last_speed = forward_speed
 	# Pedály: spojka jde dolů rychle, nahoru plynule (jako noha).
 	var clutch_rate := 7.0 if clutch_in > clutch else 1.25
 	clutch = move_toward(clutch, clutch_in, clutch_rate * delta)

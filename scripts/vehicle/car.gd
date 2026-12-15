@@ -32,7 +32,7 @@ const CHASE_OFFSET := Vector2(6.0, 2.2)
 ## Citlivost páky (kolik "brány" ujede jeden pixel myši).
 @export var lever_sensitivity := 0.008
 ## Ladění síly motoru (násobí sílu na kola).
-@export var power_scale := 2.0
+@export var power_scale := 1.6
 
 @export_group("Jízda")
 @export var brake_force := 70.0
@@ -40,6 +40,8 @@ const CHASE_OFFSET := Vector2(6.0, 2.2)
 @export var rolling_brake := 0.15
 ## Odpor vzduchu (síla = k · v²).
 @export var air_drag := 0.42
+## Valivý odpor pneumatik v N.
+@export var rolling_resistance := 160.0
 @export var max_steer := 0.45
 @export var steer_speed := 2.2
 @export var max_exit_speed_kmh := 6.0
@@ -84,6 +86,10 @@ var cockpit_camera: Camera3D
 
 
 func _ready() -> void:
+	# Výchozí tlumení z projektu (0.1) by auto brzdilo jako kotva (~3 kN při 90 km/h)
+	# a vyšší převody by nešly použít. Odpor řeší air_drag a rolling_resistance.
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
 	_model = CarModel.build(self, visual, body_color, body_style)
 	_gates = GATES_6 if gear_count >= 6 else GATES_5
 	drivetrain.gear_count = gear_count
@@ -128,6 +134,10 @@ func _ready() -> void:
 		GameEvents.toast("Motor chcípl. Sešlápni spojku (Shift) a znovu naskočí."))
 	drivetrain.started.connect(func() -> void: _engine.clunk(0.6))
 	drivetrain.grind.connect(_on_grind)
+	drivetrain.over_rev.connect(func() -> void:
+		if _grind_cooldown <= 0.0:
+			_grind_cooldown = 0.8
+			GameEvents.toast("Na tenhle převod jedeš moc rychle."))
 	drivetrain.gear_changed.connect(func(_g: int) -> void:
 		_engine.clunk(1.0)
 		_overlay.flash())
@@ -366,6 +376,8 @@ func _physics_process(delta: float) -> void:
 	var v := linear_velocity
 	if v.length_squared() > 0.01:
 		apply_central_force(-v * v.length() * air_drag)
+		if v.length_squared() > 0.25:
+			apply_central_force(-v.normalized() * rolling_resistance)
 
 	_engine.speed = absf(forward_speed)
 	_engine.throttle = drivetrain.throttle
