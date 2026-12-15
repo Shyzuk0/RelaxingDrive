@@ -29,7 +29,10 @@ const BIOME_SECTORS := [
 ## Jak moc jsou kopce vysoké v jednotlivých biomech.
 const BIOME_HILLS := [1.0, 1.25, 0.45, 2.3]
 
-const ROAD_Y := 0.03
+## Výška silnice nad nulou a o kolik je terén pod silnicí propadlý.
+## Dost velký rozestup = žádné blikání (z-fighting) ani z kabiny auta.
+const ROAD_Y := 0.08
+const ROAD_SINK := 0.35
 const HOUSE_DISTANCE_FROM_ROAD := 30.0
 ## Velikost kusu terénu v buňkách a kusu silnice ve vzorcích.
 const CHUNK_CELLS := 16
@@ -203,6 +206,8 @@ func _height_formula(x: float, z: float, d_road: float, bw := Color(0, 0, 0, 1))
 	var flat := smoothstep(14.0, 60.0 + 50.0 * bw.b, d_road)
 	flat *= smoothstep(20.0, 45.0, Vector2(x, z).distance_to(_house_xz))
 	h *= flat
+	# Pod silnicí terén propadneme, ať se s ní nikdy nepere o hloubku.
+	h -= ROAD_SINK * (1.0 - smoothstep(road_width * 0.5 + 2.0, 10.0, d_road))
 	# Jezírko: mělká prohlubeň.
 	var d_lake := Vector2(x, z).distance_to(lake_center)
 	h = lerpf(h, -2.2, 1.0 - smoothstep(LAKE_RADIUS * 0.75, LAKE_RADIUS * 1.35, d_lake))
@@ -465,17 +470,18 @@ func _build_road() -> void:
 		var chunk := Node3D.new()
 		chunk.name = "RoadChunk_%d" % first
 		parent.add_child(chunk)
-		_add_mesh(chunk, "Asphalt", _strip_mesh([[-w, w]], ROAD_Y, false, first, last),
+		# Čáry kreslí shader asfaltu (žádné překrývající se pásy = žádné blikání).
+		_add_mesh(chunk, "Asphalt", _strip_mesh([[-w, w]], [ROAD_Y, ROAD_Y], first, last),
 				_road_mat("asphalt"))
 		_add_mesh(chunk, "Shoulders", _strip_mesh([[-w - 1.2, -w], [w, w + 1.2]],
-				ROAD_Y - 0.01, false, first, last), _road_mat("shoulder"))
-		_add_mesh(chunk, "EdgeLines", _strip_mesh([[-w + 0.3, -w + 0.45], [w - 0.45, w - 0.3]],
-				ROAD_Y + 0.01, false, first, last), _road_mat("edge"))
-		_add_mesh(chunk, "CenterLine", _strip_mesh([[-0.08, 0.08]], ROAD_Y + 0.01, true, first, last),
-				_road_mat("center"))
+				[ROAD_Y - 0.005, ROAD_Y - 0.005], first, last), _road_mat("shoulder"))
+		# Šikmý okraj od krajnice dolů do terénu (zakryje mezeru pod silnicí).
+		_add_mesh(chunk, "Skirts", _strip_mesh([[-w - 2.4, -w - 1.2], [w + 1.2, w + 2.4]],
+				[-ROAD_SINK - 0.25, ROAD_Y - 0.005], first, last), _road_mat("shoulder"))
 
 
 var _road_mats := {}
+var _road_len := PackedFloat32Array()
 
 
 ## Materiály silnice (sdílené všemi kusy).
@@ -485,8 +491,6 @@ func _road_mat(kind: String) -> ShaderMaterial:
 	var spec: Array = {
 		"asphalt": [Color("4d5160"), 0.04, 1.0],
 		"shoulder": [Color("bfae86"), 0.85, 0.6],
-		"edge": [Color("ece6d6"), 0.1, 0.8],
-		"center": [Color("f0cc72"), 0.05, 0.8],
 	}[kind]
 	var m := ShaderMaterial.new()
 	m.shader = ROAD_SHADER
@@ -494,42 +498,62 @@ func _road_mat(kind: String) -> ShaderMaterial:
 	m.set_shader_parameter("snow_amount", spec[1])
 	m.set_shader_parameter("wet_amount", spec[2])
 	m.set_shader_parameter("noise_tex", noise_texture())
+	m.set_shader_parameter("lines", kind == "asphalt")
+	m.set_shader_parameter("half_width", road_width * 0.5)
 	_road_mats[kind] = m
 	return m
 
 
 ## Pás podél silnice mezi vzorky `first` a `last`.
-## `ranges` = seznam [od, do] bočních offsetů (doprava kladně).
-func _strip_mesh(ranges: Array, y: float, dashed: bool, first: int, last: int) -> ArrayMesh:
+## `ranges` = seznam [od, do] bočních offsetů (doprava kladně), `heights` = výška
+## na vnitřním a vnějším okraji pásu (pro šikmé okraje).
+## UV.x = boční offset v metrech, UV.y = vzdálenost podél silnice (pro čáry).
+func _strip_mesh(ranges: Array, heights: Array, first: int, last: int) -> ArrayMesh:
 	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
 	var n := road_points.size()
+	if _road_len.is_empty():
+		_road_len.resize(n + 1)
+		_road_len[0] = 0.0
+		for i in n:
+			_road_len[i + 1] = _road_len[i] + road_points[i].distance_to(road_points[(i + 1) % n])
 	for i in range(first, last):
-		if dashed and (i / 2) % 2 == 1:
-			continue
 		var j := (i + 1) % n
 		var pa := road_points[i]
 		var pb := road_points[j]
 		var ra := road_right(i)
 		var rb := road_right(j)
+		var va := _road_len[i]
+		var vb := _road_len[i + 1]
 		for r: Array in ranges:
 			var o0: float = r[0]
 			var o1: float = r[1]
+			# Vnitřní okraj (blíž ke středu) má heights[1], vnější heights[0].
+			var inner_first := absf(o0) < absf(o1)
+			var y0: float = heights[1] if inner_first else heights[0]
+			var y1: float = heights[0] if inner_first else heights[1]
 			var a0 := pa + ra * o0
 			var a1 := pa + ra * o1
 			var b0 := pb + rb * o0
 			var b1 := pb + rb * o1
-			a0.y = y
-			a1.y = y
-			b0.y = y
-			b1.y = y
+			a0.y = y0
+			b0.y = y0
+			a1.y = y1
+			b1.y = y1
 			verts.append_array([a1, a0, b1, a0, b0, b1])
-	var normals := PackedVector3Array()
-	normals.resize(verts.size())
-	normals.fill(Vector3.UP)
+			uvs.append_array([Vector2(o1, va), Vector2(o0, va), Vector2(o1, vb),
+					Vector2(o0, va), Vector2(o0, vb), Vector2(o1, vb)])
+			var nrm := (b1 - a1).cross(a0 - a1).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			for k in 6:
+				normals.append(nrm)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -551,11 +575,11 @@ func _build_driveway() -> void:
 	var dir := Vector3(p0.x - house_pos.x, 0.0, p0.z - house_pos.z)
 	var length := dir.length() - road_width * 0.5 - 4.5
 	var mid := house_pos + dir.normalized() * (4.5 + length * 0.5 + 0.5)
-	mid.y = 0.02
+	mid.y = 0.04
 	var a := house_pos + dir.normalized() * 4.5
 	var b := house_pos + dir.normalized() * (5.0 + length)
 	driveway = [Vector2(a.x, a.z), Vector2(b.x, b.z)]
-	var drive := MeshKit.box(self, Vector3(3.0, 0.04, length), mid, Color("b8a987"),
+	var drive := MeshKit.box(self, Vector3(3.0, 0.16, length), mid, Color("b8a987"),
 			_road_mat("shoulder"))
 	drive.name = "Driveway"
 	drive.basis = house_site.basis
