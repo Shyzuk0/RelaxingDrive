@@ -103,8 +103,8 @@ func _ready() -> void:
 	cockpit_camera = Camera3D.new()
 	cockpit_camera.name = "CockpitCamera"
 	cockpit_camera.fov = 72.0
-	cockpit_camera.near = 0.03
-	cockpit_camera.far = 900.0
+	cockpit_camera.near = 0.06
+	cockpit_camera.far = 1500.0
 	add_child(cockpit_camera)
 	_apply_cockpit_transform()
 	chase_camera.current = false
