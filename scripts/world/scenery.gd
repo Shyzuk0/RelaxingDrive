@@ -6,6 +6,7 @@ extends Node3D
 ## Dům samotný je v house.gd – tady se nic z něj nemění, jen se staví kolem.
 
 const MeshKit := preload("res://scripts/util/mesh_kit.gd")
+const MeshMerge := preload("res://scripts/util/mesh_merge.gd")
 const WeatherFx := preload("res://scripts/world/weather_fx.gd")
 const PARTICLE_SHADER := preload("res://shaders/weather_particle.gdshader")
 
@@ -21,6 +22,11 @@ func build(world: Node3D) -> void:
 	_build_homestead()
 	_build_windmill()
 	_build_field_fences()
+	# Statické tvary sloučit (lopatky mlýna se točí, ty ne).
+	var skip: Array[Node] = []
+	if _sails:
+		skip.append(_sails)
+	MeshMerge.merge(self, skip)
 
 
 func _process(delta: float) -> void:
@@ -46,6 +52,7 @@ func _build_homestead() -> void:
 	add_child(home)
 	# Souřadnice níž jsou v prostoru domu: +Z = dveře/silnice, plot vepředu v z = 14.
 	_chimney_smoke(home, Vector3(2.0, 6.1, -2.2))
+	_house_details(home)
 
 	# Drobnosti (listy zeleniny, polena, jablka, koruny) jako MultiMesh – pár draw callů.
 	var balls := []
@@ -161,6 +168,46 @@ func _colored_mm(parent: Node3D, node_name: String, mesh: Mesh, xforms: Array, c
 	mmi.multimesh = mm
 	mmi.material_override = m
 	parent.add_child(mmi)
+
+
+## Detaily domku zvenku (dům je 8 × 10 m, zdi 3 m, střecha 30°, dveře na +Z):
+## komín, hřeben střechy, kamenný sokl, parapety s truhlíky a stříška nad dveřmi.
+func _house_details(home: Node3D) -> void:
+	var brick := Color("a0563f")
+	var stone := Color("9a948a")
+	var wood := Color("f1e6cf")
+	var dark_wood := Color("6b4c34")
+	var roof := Color("8f3f2e")
+	# Komín (kouř z něj už stoupá).
+	MeshKit.box(home, Vector3(0.75, 2.6, 0.75), Vector3(2.0, 4.6, -2.2), brick)
+	MeshKit.box(home, Vector3(0.95, 0.16, 0.95), Vector3(2.0, 5.95, -2.2), Color("6f6a62"))
+	# Hřeben střechy.
+	MeshKit.box(home, Vector3(0.36, 0.2, 11.1), Vector3(0, 5.45, 0), roof)
+	# Kamenný sokl kolem domu (zvenku, vepředu s mezerou pro dveře).
+	var hw := 4.0
+	var hl := 5.0
+	MeshKit.box(home, Vector3(0.14, 0.5, hl * 2.0 + 0.28), Vector3(-hw - 0.07, 0.2, 0), stone)
+	MeshKit.box(home, Vector3(0.14, 0.5, hl * 2.0 + 0.28), Vector3(hw + 0.07, 0.2, 0), stone)
+	MeshKit.box(home, Vector3(hw * 2.0, 0.5, 0.14), Vector3(0, 0.2, -hl - 0.07), stone)
+	for sx in [-1.0, 1.0]:
+		MeshKit.box(home, Vector3(hw - 0.7, 0.5, 0.14), Vector3(sx * (hw + 0.7) * 0.5, 0.2, hl + 0.07), stone)
+	# Parapety a truhlíky s kytkami pod předními okny.
+	var flowers := [Color("e86a8a"), Color("f2c14e"), Color("ffffff"), Color("b07ad9")]
+	for x in [-2.6, 2.6]:
+		MeshKit.box(home, Vector3(1.6, 0.08, 0.22), Vector3(x, 0.92, hl + 0.11), wood)
+		MeshKit.box(home, Vector3(1.6, 0.08, 0.08), Vector3(x, 2.1, hl + 0.04), wood)
+		MeshKit.box(home, Vector3(1.3, 0.24, 0.3), Vector3(x, 0.78, hl + 0.2), dark_wood)
+		for k in 5:
+			MeshKit.sphere(home, 0.12, Vector3(x - 0.5 + k * 0.25, 0.97, hl + 0.2), flowers[(k + int(x > 0.0)) % 4])
+	# Stříška nad dveřmi na dvou sloupcích.
+	for sx in [-1.0, 1.0]:
+		MeshKit.box(home, Vector3(0.12, 2.5, 0.12), Vector3(sx * 1.05, 1.25, hl + 1.15), wood)
+	for sx in [-1.0, 1.0]:
+		var slab := MeshKit.box(home, Vector3(1.45, 0.1, 1.6), Vector3(sx * 0.62, 2.72, hl + 0.7), roof)
+		slab.rotation.z = -sx * 0.45
+	MeshKit.box(home, Vector3(2.5, 0.12, 0.12), Vector3(0, 2.5, hl + 1.15), wood)
+	MeshKit.solid_box(home, Vector3(0.15, 2.5, 0.15), Vector3(-1.05, 1.25, hl + 1.15))
+	MeshKit.solid_box(home, Vector3(0.15, 2.5, 0.15), Vector3(1.05, 1.25, hl + 1.15))
 
 
 func _chimney_smoke(parent: Node3D, pos: Vector3) -> void:

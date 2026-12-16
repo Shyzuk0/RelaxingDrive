@@ -6,6 +6,7 @@ extends Node3D
 ## Počet aut podle Settings.quality. V noci svítí.
 
 const CarModel := preload("res://scripts/vehicle/car_model.gd")
+const MeshMerge := preload("res://scripts/util/mesh_merge.gd")
 const ENGINE_SOUND := preload("res://scripts/vehicle/engine_sound.gd")
 
 const COLORS := [Color("e6b8a2"), Color("9cc5a1"), Color("f2d388"), Color("a8c6e0"),
@@ -99,6 +100,7 @@ func _make_car(u: float, dir: int) -> Dictionary:
 	add_child(body)
 	var color: Color = COLORS[_rng.randi() % COLORS.size()]
 	var model := CarModel.build(body, visual, color, _rng.randi() % 2, true)
+	MeshMerge.merge(visual, MeshMerge.nodes_in(model), 450.0)
 	var cruise := _rng.randf_range(13.0, 20.0)  # 47–72 km/h
 	var car := {"body": body, "model": model, "u": u, "dir": dir,
 			"speed": cruise * 0.8, "cruise": cruise, "braking": false}

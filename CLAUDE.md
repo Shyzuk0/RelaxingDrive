@@ -88,6 +88,10 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   Na softwarovém GPU (llvmpipe) se sama nastaví LOW. Nové drahé efekty podle ní
   vypínej a reaguj na `Settings.changed`. Velké meshe děl na kusy (terén, silnice,
   stromy už jsou) – Compatibility má limit 8 světel na objekt.
+- **Stavby z MeshKit krabic** na konci slouč: `MeshMerge.merge(koren, pohyblive_uzly)`
+  (`scripts/util/mesh_merge.gd`) – jeden mesh na materiál. Uzly se skriptem a meshe
+  s potomky se neslučují. Proto sdílej materiály (MeshKit.mat, CarModel._mat jsou cache);
+  materiál měněný za běhu si zduplikuj (MeshKit.unique_mat).
 - Hromadné věci (stromy, tráva) = MultiMesh a buffer plněný najednou.
   Pozor: Packed pole (PackedFloat32Array…) se do funkcí předávají **kopií**.
 - Výšku terénu čti přes `world.height_at(x, z)` (rychlé, z mřížky).
@@ -122,6 +126,15 @@ tools/audio_gen/           Python generátory hudby, hlášek a zvuků (viz READ
   vzdálenostní mlha + vrstvy v údolích (`valley_mist.gd`, `mist.gdshader`, jen podle výškové
   mapy – Compatibility nedává hloubkovou texturu v průhledném průchodu). Polární záře se
   losuje taky (v zimě skoro vždy), duha po dešti i při slábnoucí přeháňce.
+- **Odbočka do hor** (`world._compute_branch`): ze smyčky ve vrchovině (místo, kde se smyčka
+  nejvíc stáčí dovnitř) serpentiny na kopec `hill_at()` (hladký zvon HILL_RADIUS/HILL_HEIGHT).
+  `branch_points` = otevřená cesta s výškou; `_road_dist` je vzdálenost od obou silnic a `_road_y`
+  výška nejbližší silnice – terén u silnice ji převezme. Nahoře `lookout_tower.gd`
+  (rampy jako neviditelné kolize, `lookout_site`), u odbočky ukazatel.
+- **Řeka** (`world._compute_river`, `river_points`, hladina `RIVER_Y`): z hor přes smyčku
+  (most `bridge.gd`, smyčka se nad řekou zvedne o `BRIDGE_HUMP`) a přes začátek odbočky
+  (brod – asfalt 15 cm pod hladinou) do jezírka. Koryto vyhloubí `_height_formula` podle
+  `_river_dist`; `is_in_lake()` platí i pro řeku (stromy, místa). Šum vody = sound_zone "stream".
 - **Silnice** má vlastní kolizi (`_build_road_path`), terén pod ní je propadlý o `ROAD_SINK`.
 - **LOD**: stromy mají do `KIND_LOD` m detailní model, dál jednoduchý.
 

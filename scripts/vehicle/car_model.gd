@@ -577,8 +577,17 @@ static func _spot(parent: Node3D, pos: Vector3, pitch_deg: float, range_m: float
 	return spot
 
 
+## Sdílené (cache) – stejný materiál = jeden draw call po sloučení (MeshMerge).
+## Kdo chce materiál měnit za běhu, musí si ho zduplikovat.
+static var _mat_cache := {}
+
+
 static func _mat(color: Color, roughness: float) -> StandardMaterial3D:
+	var key := "%s|%s" % [color.to_html(), roughness]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = roughness
+	_mat_cache[key] = m
 	return m

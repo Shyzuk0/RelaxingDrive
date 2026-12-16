@@ -8,6 +8,7 @@ extends Node3D
 
 const MeshKit := preload("res://scripts/util/mesh_kit.gd")
 const Interactable := preload("res://scripts/interaction/interactable.gd")
+const MeshMerge := preload("res://scripts/util/mesh_merge.gd")
 
 const CONCRETE := Color("aaa398")
 const CONCRETE_DARK := Color("8f897f")
@@ -46,6 +47,8 @@ func build(site: Transform3D) -> void:
 	_build_shop()
 	_build_sign()
 	_build_props()
+	# Stovka krabic → pár meshů (jeden na materiál), ať to nestojí stovku draw callů.
+	MeshMerge.merge(self, [], 600.0)
 
 
 func set_night(night: float) -> void:

@@ -13,6 +13,7 @@ const Interactable := preload("res://scripts/interaction/interactable.gd")
 const ENGINE_SOUND := preload("res://scripts/vehicle/engine_sound.gd")
 const Drivetrain := preload("res://scripts/vehicle/drivetrain.gd")
 const CarModel := preload("res://scripts/vehicle/car_model.gd")
+const MeshMerge := preload("res://scripts/util/mesh_merge.gd")
 const CAR_SOUNDS := preload("res://scripts/vehicle/car_sounds.gd")
 const GearOverlay := preload("res://scripts/vehicle/gear_overlay.gd")
 
@@ -119,6 +120,9 @@ func _ready() -> void:
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	linear_damp = 0.0
 	_model = CarModel.build(self, visual, body_color, body_style)
+	# ~150 krabic karoserie a interiéru → pár meshů (pohyblivé části zůstanou samostatně).
+	MeshMerge.merge(visual, MeshMerge.nodes_in(_model))
+	_limit_detail_range.call_deferred()
 	_gates = GATES_6 if gear_count >= 6 else GATES_5
 	drivetrain.gear_count = gear_count
 	drivetrain.peak_torque = peak_torque
@@ -763,3 +767,19 @@ func _update_overlay() -> void:
 	if automatic:
 		parts.append("automat " + _auto_mode)
 	_overlay.lights_text = " · ".join(parts)
+
+
+## Drobnosti v kabině (budíky, volant, páka, pes, deník…) jsou z dálky vidět jen
+## jako pár pixelů – dál než pár desítek metrů se nekreslí (míň draw callů).
+func _limit_detail_range() -> void:
+	for path in ["Visual/Interior", "Dog", "PassengerSeat"]:
+		var n := get_node_or_null(path)
+		if n:
+			_set_range(n, 35.0)
+
+
+func _set_range(n: Node, dist: float) -> void:
+	if n is GeometryInstance3D and (n as GeometryInstance3D).visibility_range_end == 0.0:
+		(n as GeometryInstance3D).visibility_range_end = dist
+	for c in n.get_children():
+		_set_range(c, dist)
