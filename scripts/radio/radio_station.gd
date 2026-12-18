@@ -17,6 +17,9 @@ extends Resource
 @export_range(0.0, 1.0) var dj_chance := 0.45
 
 @export_group("Vysílání")
+## Stanice dává přednost skladbám, které sedí k ročnímu období a počasí
+## (podle slov v názvu souboru, viz Radio.SEASON_WORDS).
+@export var seasonal := false
 ## Stanice vysílá jen v noci (od soumraku do svítání). Ve dne je na frekvenci šum.
 @export var night_only := false
 ## Místní stanice: chytí se jen v okolí vysílače (a/nebo výš v kopcích).

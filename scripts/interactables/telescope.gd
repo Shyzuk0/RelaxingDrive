@@ -12,7 +12,7 @@ const NIGHT_LINES := [
 const DAY_LINES := [
 	"Na kopci se pase pár ovcí. Asi.",
 	"Vidíš silnici, jak se vine mezi stromy.",
-	"Ve dne moc hvězd neuvidíš. Zkus to v noci.",
+	"Ve dne moc hvězd neuvidíš. V noci tu prý jdou najít souhvězdí.",
 ]
 
 var _looks := 0
@@ -31,7 +31,12 @@ func _ready() -> void:
 	it.interacted.connect(_on_interacted)
 
 
-func _on_interacted(_by: Node) -> void:
+func _on_interacted(by: Node) -> void:
+	# V noci se díváš na souhvězdí (scripts/discovery/stargazing.gd).
+	var discovery := get_tree().get_first_node_in_group("discovery")
+	if Clock.is_night() and discovery and discovery.stargazing:
+		discovery.stargazing.start(self, by)
+		return
 	var lines: Array = NIGHT_LINES if Clock.is_night() else DAY_LINES
 	GameEvents.toast(lines[_looks % lines.size()])
 	_looks += 1

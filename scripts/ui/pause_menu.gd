@@ -1,124 +1,134 @@
 extends CanvasLayer
-## Menu pauzy (Esc): pokračovat, grafika, hlasitosti, HUD, myš, délka dne, konec.
-## Všechno se hned ukládá přes autoload Settings.
+## Menu pauzy (Esc): pokračovat, uložit, cesta domů, nastavení, ovládání,
+## hlavní menu, konec. Nastavení a ovládání jsou sdílené panely (settings_panel.gd,
+## controls_panel.gd) – stejné jako v hlavním menu.
 
+const UiStyle := preload("res://scripts/ui/ui_style.gd")
+const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
+const ControlsPanel := preload("res://scripts/ui/controls_panel.gd")
+
+var _root: Control
 var _panel: PanelContainer
+var _title: Label
+var _main_box: VBoxContainer
+var _pages := {}
+var _back: Button
+var _info: Label
 
 
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
-	_panel.visible = false
+	_root.visible = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause_menu"):
-		get_viewport().set_input_as_handled()
-		set_open(not _panel.visible)
+	if not event.is_action_pressed("pause_menu") or Game.in_menu:
+		return
+	get_viewport().set_input_as_handled()
+	if _root.visible and _back.visible:
+		_show_page("")
+	elif _root.visible or not get_tree().paused:
+		set_open(not _root.visible)
 
 
 func set_open(open: bool) -> void:
-	_panel.visible = open
+	_root.visible = open
 	get_tree().paused = open
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+	if open:
+		_show_page("")
+		_info.text = "%s · %s · %s" % [Clock.get_clock_text(), Weather.season_name(), Weather.state_name()]
 
 
 func _build() -> void:
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.theme = UiStyle.theme()
+	add_child(_root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.02, 0.07, 0.45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(dim)
 
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(center)
 	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_panel.custom_minimum_size = Vector2(460, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.09, 0.2, 0.9)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(26)
-	style.border_color = Color(1.0, 0.85, 0.6, 0.35)
-	style.set_border_width_all(2)
-	_panel.add_theme_stylebox_override("panel", style)
-	root.add_child(_panel)
+	_panel.add_theme_stylebox_override("panel", UiStyle.panel(30))
+	center.add_child(_panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 14)
 	_panel.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	_back = Button.new()
+	_back.text = "←"
+	_back.custom_minimum_size = Vector2(44, 40)
+	_back.pressed.connect(func() -> void: _show_page(""))
+	head.add_child(_back)
+	_title = UiStyle.label("Pauza", 32)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_child(_title)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(44, 0)
+	head.add_child(spacer)
+	_info = UiStyle.label("", 15, UiStyle.TEXT_DIM)
+	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_info)
 
-	var title := Label.new()
-	title.text = "Pauza"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	box.add_child(title)
+	_main_box = VBoxContainer.new()
+	_main_box.custom_minimum_size = Vector2(340, 0)
+	_main_box.add_theme_constant_override("separation", 10)
+	box.add_child(_main_box)
+	_button("Pokračovat", func() -> void: set_open(false))
+	_button("Uložit hru", func() -> void:
+		Game.save_game()
+		_info.text = "Uloženo ✓")
+	_button("Cesta domů", func() -> void:
+		set_open(false)
+		Game.travel_home())
+	_button("Nastavení", func() -> void: _show_page("settings"))
+	_button("Ovládání", func() -> void: _show_page("controls"))
+	_button("Hlavní menu", func() -> void:
+		_root.visible = false
+		Game.open_menu())
+	_button("Uložit a ukončit", func() -> void: Game.quit_game())
+	var hint := UiStyle.label("%s cesta domů · %s zen · %s foto režim · %s rychlé uložení" % [
+			_k("travel_home") + " (drž)", _k("zen_mode"), _k("photo_mode"), _k("quick_save")],
+			13, UiStyle.TEXT_DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_main_box.add_child(hint)
 
-	var resume := _button(box, "Pokračovat")
-	resume.pressed.connect(func() -> void: set_open(false))
-
-	var quality := OptionButton.new()
-	for q in 3:
-		quality.add_item("Grafika: " + Settings.quality_name(q), q)
-	quality.selected = Settings.quality
-	quality.item_selected.connect(func(i: int) -> void: Settings.set_quality(i))
-	box.add_child(quality)
-	var note := Label.new()
-	note.text = "Hustota stromů a trávy se změní po restartu hry."
-	note.add_theme_font_size_override("font_size", 13)
-	note.modulate.a = 0.6
-	box.add_child(note)
-
-	for bus in [["Music", "Rádio"], ["Ambience", "Příroda"], ["Effects", "Motor a efekty"]]:
-		var bus_name: String = bus[0]
-		_slider(box, bus[1], Settings.volumes[bus_name], 0.0, 1.0,
-				func(v: float) -> void: Settings.set_volume(bus_name, v))
-
-	_slider(box, "Citlivost myši", Settings.mouse_sensitivity, 0.0008, 0.006,
-			func(v: float) -> void: Settings.set_mouse_sensitivity(v))
-	_slider(box, "Délka dne (minuty)", Settings.day_length_minutes, 5.0, 60.0,
-			func(v: float) -> void: Settings.set_day_length(v))
-
-	var hud := CheckBox.new()
-	hud.text = "Zobrazit HUD (klávesa H)"
-	hud.button_pressed = Settings.hud_visible
-	hud.toggled.connect(func(on: bool) -> void: Settings.set_hud_visible(on))
-	Settings.changed.connect(func() -> void: hud.set_pressed_no_signal(Settings.hud_visible))
-	box.add_child(hud)
-
-	var help := Label.new()
-	help.text = "P – foto režim (skryje HUD a zastaví čas)\nC – kamera v autě   T – posunout čas"
-	help.add_theme_font_size_override("font_size", 14)
-	help.modulate.a = 0.75
-	box.add_child(help)
-
-	var quit := _button(box, "Ukončit hru")
-	quit.pressed.connect(func() -> void: get_tree().quit())
+	var settings := SettingsPanel.new()
+	box.add_child(settings)
+	_pages["settings"] = settings
+	var controls := ControlsPanel.new()
+	box.add_child(controls)
+	_pages["controls"] = controls
 
 
-func _button(parent: Control, text: String) -> Button:
+func _k(action: String) -> String:
+	return Controls.key_label(action)
+
+
+func _show_page(page: String) -> void:
+	_main_box.visible = page == ""
+	_info.visible = page == ""
+	_back.visible = page != ""
+	for p: String in _pages:
+		_pages[p].visible = p == page
+	_title.text = {"": "Pauza", "settings": "Nastavení", "controls": "Ovládání"}[page]
+
+
+func _button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 42)
-	b.add_theme_font_size_override("font_size", 18)
-	parent.add_child(b)
+	b.custom_minimum_size = Vector2(0, 44)
+	b.add_theme_font_size_override("font_size", 19)
+	b.pressed.connect(on_press)
+	_main_box.add_child(b)
 	return b
-
-
-func _slider(parent: Control, text: String, value: float, min_v: float, max_v: float,
-		on_change: Callable) -> void:
-	var row := HBoxContainer.new()
-	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(190, 0)
-	row.add_child(l)
-	var s := HSlider.new()
-	s.min_value = min_v
-	s.max_value = max_v
-	s.step = (max_v - min_v) / 100.0
-	s.value = value
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.value_changed.connect(on_change)
-	row.add_child(s)
-	parent.add_child(row)

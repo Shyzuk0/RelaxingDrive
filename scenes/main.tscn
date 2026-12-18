@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/world/day_night_cycle.gd" id="2_daynight"]
@@ -10,6 +10,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="8_hud"]
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="9_pause"]
 [ext_resource type="Script" path="res://scripts/audio/ambience.gd" id="10_ambience"]
+[ext_resource type="Script" path="res://scripts/discovery/discovery.gd" id="11_discovery"]
+[ext_resource type="Script" path="res://scripts/vehicle/traffic.gd" id="99_traffic"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -23,6 +25,16 @@ script = ExtResource("3_world")
 [node name="House" parent="." instance=ExtResource("5_house")]
 
 [node name="Car" parent="." instance=ExtResource("6_car")]
+has_dog = true
+
+[node name="Car2" parent="." instance=ExtResource("6_car")]
+gear_count = 6
+peak_torque = 135.0
+body_color = Color(0.86, 0.55, 0.38, 1)
+body_style = 1
+
+[node name="Traffic" type="Node3D" parent="."]
+script = ExtResource("99_traffic")
 
 [node name="Player" parent="." instance=ExtResource("7_player")]
 
@@ -36,3 +48,6 @@ script = ExtResource("9_pause")
 
 [node name="Ambience" type="Node" parent="."]
 script = ExtResource("10_ambience")
+
+[node name="Discovery" type="Node" parent="."]
+script = ExtResource("11_discovery")

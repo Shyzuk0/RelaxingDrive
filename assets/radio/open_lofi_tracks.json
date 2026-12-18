@@ -1,0 +1,758 @@
+[
+ {
+  "file": "assets/radio/lesni_lofi/ol_porchlight_golden_hour.ogg",
+  "title_cs": "Zlatá hodinka na verandě",
+  "original_file": "porchlight-golden-hour.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_window_seat_daydream.ogg",
+  "title_cs": "Snění u okýnka",
+  "original_file": "window-seat-daydream.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_soft_gold_sky.ogg",
+  "title_cs": "Měkké zlaté nebe",
+  "original_file": "soft-gold-sky.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_sunset_offbeat.ogg",
+  "title_cs": "Západ slunce mimo takt",
+  "original_file": "sunset-offbeat.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_dust_on_the_morning_keys.ogg",
+  "title_cs": "Prach na ranních klávesách",
+  "original_file": "dust-on-the-morning-keys.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_dusk_between_stoops.ogg",
+  "title_cs": "Soumrak mezi schody",
+  "original_file": "dusk-between-stoops.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_glow_on_the_overpass.ogg",
+  "title_cs": "Záře nad nadjezdem",
+  "original_file": "glow-on-the-overpass.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_sidewalk_slow_jam.ogg",
+  "title_cs": "Pomalá chůze po chodníku",
+  "original_file": "sidewalk-slow-jam.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_watercolors_by_the_window.ogg",
+  "title_cs": "Vodovky u okna",
+  "original_file": "watercolors-by-the-window.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_dog_eared_pages.ogg",
+  "title_cs": "Ohmatané stránky",
+  "original_file": "dog-eared-pages.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_chapter_by_lamplight.ogg",
+  "title_cs": "Kapitola u lampy",
+  "original_file": "chapter-by-lamplight.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_dust_in_the_curtains.ogg",
+  "title_cs": "Prach v záclonách",
+  "original_file": "dust-in-the-curtains.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_graphite_in_the_quiet.ogg",
+  "title_cs": "Tužka v tichu",
+  "original_file": "graphite-in-the-quiet.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/lesni_lofi/ol_brushstrokes_and_rain.ogg",
+  "title_cs": "Tahy štětcem a déšť",
+  "original_file": "brushstrokes-and-rain.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_first_coffee_thoughts.ogg",
+  "title_cs": "První myšlenky u kávy",
+  "original_file": "first-coffee-thoughts.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_kettle_before_work.ogg",
+  "title_cs": "Konvice před prací",
+  "original_file": "kettle-before-work.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_pancakes_in_the_sun.ogg",
+  "title_cs": "Palačinky na slunci",
+  "original_file": "pancakes-in-the-sun.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_morning_pages.ogg",
+  "title_cs": "Ranní stránky",
+  "original_file": "morning-pages.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_exhale_the_morning.ogg",
+  "title_cs": "Vydechni ráno",
+  "original_file": "exhale-the-morning.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_butter_and_windowlight.ogg",
+  "title_cs": "Máslo a světlo z okna",
+  "original_file": "butter-and-windowlight.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_breezy_afternoon_terrace.ogg",
+  "title_cs": "Větrná terasa odpoledne",
+  "original_file": "breezy-afternoon-terrace.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_linen_and_limoncello.ogg",
+  "title_cs": "Len a limoncello",
+  "original_file": "linen-and-limoncello.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_dust_and_hardcovers.ogg",
+  "title_cs": "Prach a knihy v plátně",
+  "original_file": "dust-and-hardcovers.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_stacks_of_quiet_books.ogg",
+  "title_cs": "Hromádky tichých knih",
+  "original_file": "stacks-of-quiet-books.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_ashes_in_the_coffee_cup.ogg",
+  "title_cs": "Lógr v šálku",
+  "original_file": "ashes-in-the-coffee-cup.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_rain_on_the_boulevard.ogg",
+  "title_cs": "Déšť na bulváru",
+  "original_file": "rain-on-the-boulevard.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/ranni_kava/ol_sunday_light_through_lace.ogg",
+  "title_cs": "Nedělní světlo krajkou",
+  "original_file": "sunday-light-through-lace.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_warm_constellations.ogg",
+  "title_cs": "Teplá souhvězdí",
+  "original_file": "warm-constellations.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_moonlit_moss.ogg",
+  "title_cs": "Mech v měsíčním světle",
+  "original_file": "moonlit-moss.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_satellite_lullaby.ogg",
+  "title_cs": "Ukolébavka satelitu",
+  "original_file": "satellite-lullaby.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_soft_weightless_hours.ogg",
+  "title_cs": "Měkké beztížné hodiny",
+  "original_file": "soft-weightless-hours.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_almost_floating.ogg",
+  "title_cs": "Skoro ve vzduchu",
+  "original_file": "almost-floating.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_orbiting_in_silence.ogg",
+  "title_cs": "Na oběžné dráze v tichu",
+  "original_file": "orbiting-in-silence.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_deep_space_loop.ogg",
+  "title_cs": "Smyčka z hlubokého vesmíru",
+  "original_file": "deep-space-loop.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_green_after_midnight.ogg",
+  "title_cs": "Zelená po půlnoci",
+  "original_file": "green-after-midnight.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_glasshouse_ghosts.ogg",
+  "title_cs": "Duchové ve skleníku",
+  "original_file": "glasshouse-ghosts.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_aurora_on_mute.ogg",
+  "title_cs": "Ztlumená polární záře",
+  "original_file": "aurora-on-mute.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_polar_afterglow.ogg",
+  "title_cs": "Polární dosvit",
+  "original_file": "polar-afterglow.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/nocni_klid/ol_underwater_dreamscape.ogg",
+  "title_cs": "Sen pod hladinou",
+  "original_file": "underwater-dreamscape.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_warm_mile_markers.ogg",
+  "title_cs": "Teplé kilometrovníky",
+  "original_file": "warm-mile-markers.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_streetlights_in_the_rearview.ogg",
+  "title_cs": "Lampy ve zpětném zrcátku",
+  "original_file": "streetlights-in-the-rearview.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_headlights_on_the_divider.ogg",
+  "title_cs": "Světla na svodidlech",
+  "original_file": "headlights-on-the-divider.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_half_empty_coupe.ogg",
+  "title_cs": "Poloprázdné kupé",
+  "original_file": "half-empty-coupe.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_last_train_home.ogg",
+  "title_cs": "Poslední vlak domů",
+  "original_file": "last-train-home.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_midnight_window_glow.ogg",
+  "title_cs": "Půlnoční okno",
+  "original_file": "midnight-window-glow.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_empty_street_static.ogg",
+  "title_cs": "Šum prázdné ulice",
+  "original_file": "empty-street-static.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_rain_off_the_neon_signs.ogg",
+  "title_cs": "Déšť z neonů",
+  "original_file": "rain-off-the-neon-signs.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_platform_after_rain.ogg",
+  "title_cs": "Nástupiště po dešti",
+  "original_file": "platform-after-rain.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_high_rise_haze.ogg",
+  "title_cs": "Opar nad věžáky",
+  "original_file": "high-rise-haze.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_antenna_after_midnight.ogg",
+  "title_cs": "Anténa po půlnoci",
+  "original_file": "antenna-after-midnight.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/dalnice_fm/ol_blinds_and_headlights.ogg",
+  "title_cs": "Žaluzie a reflektory",
+  "original_file": "blinds-and-headlights.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_a_taste_of_spring.ogg",
+  "title_cs": "Ochutnávka jara",
+  "original_file": "a-taste-of-spring.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_spring_garden_loops.ogg",
+  "title_cs": "Jarní zahrada",
+  "original_file": "spring-garden-loops.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_blossoms_on_the_pavement.ogg",
+  "title_cs": "Květy na dlažbě",
+  "original_file": "blossoms-on-the-pavement.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_petals_after_rain.ogg",
+  "title_cs": "Okvětní lístky po dešti",
+  "original_file": "petals-after-rain.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_bloom_between_showers.ogg",
+  "title_cs": "Kvetení mezi přeháňkami",
+  "original_file": "bloom-between-showers.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_hammock_in_the_shade.ogg",
+  "title_cs": "Houpací síť ve stínu",
+  "original_file": "hammock-in-the-shade.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_lemonade_film_grain.ogg",
+  "title_cs": "Limonáda na starém filmu",
+  "original_file": "lemonade-film-grain.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_picnic_polaroids.ogg",
+  "title_cs": "Polaroidy z pikniku",
+  "original_file": "picnic-polaroids.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_autumn_on_the_window_glass.ogg",
+  "title_cs": "Podzim na okenním skle",
+  "original_file": "autumn-on-the-window-glass.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_fallen_leaves_loop.ogg",
+  "title_cs": "Spadané listí",
+  "original_file": "fallen-leaves-loop.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_amber_windowpane.ogg",
+  "title_cs": "Jantarová okenní tabulka",
+  "original_file": "amber-windowpane.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_winter_turntable.ogg",
+  "title_cs": "Zimní gramofon",
+  "original_file": "winter-turntable.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_snow_on_the_needle.ogg",
+  "title_cs": "Sníh na jehle",
+  "original_file": "snow-on-the-needle.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_fireplace_loop.ogg",
+  "title_cs": "U krbu",
+  "original_file": "fireplace-loop.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_sidewalk_puddles.ogg",
+  "title_cs": "Louže na chodníku",
+  "original_file": "sidewalk-puddles.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/rocni_doby/ol_mist_over_green_fields.ogg",
+  "title_cs": "Mlha nad zelenými poli",
+  "original_file": "mist-over-green-fields.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_basement_groove_86.ogg",
+  "title_cs": "Sklepní groove 86",
+  "original_file": "basement-groove-86.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_burnt_sunset_groove.ogg",
+  "title_cs": "Spálený západ slunce",
+  "original_file": "burnt-sunset-groove.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_dusty_jukebox_heart.ogg",
+  "title_cs": "Zaprášené srdce jukeboxu",
+  "original_file": "dusty-jukebox-heart.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_grandmas_kitchen_on_sunday.ogg",
+  "title_cs": "Babiččina kuchyně v neděli",
+  "original_file": "grandmas-kitchen-on-sunday.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_mirrorball_slow_roll.ogg",
+  "title_cs": "Pomalu pod diskokoulí",
+  "original_file": "mirrorball-slow-roll.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_motel_soul_radio.ogg",
+  "title_cs": "Motelové rádio",
+  "original_file": "motel-soul-radio.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_neon_on_the_diner_floor.ogg",
+  "title_cs": "Neon na podlaze bistra",
+  "original_file": "neon-on-the-diner-floor.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_peach_cobbler_static.ogg",
+  "title_cs": "Broskvový koláč a šum",
+  "original_file": "peach-cobbler-static.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_roller_rink_reverie.ogg",
+  "title_cs": "Snění na kolečkových bruslích",
+  "original_file": "roller-rink-reverie.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/retro_funk/ol_summer_curbside_glow.ogg",
+  "title_cs": "Letní záře u obrubníku",
+  "original_file": "summer-curbside-glow.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/zen_vlna/ol_temple_at_dawn.ogg",
+  "title_cs": "Chrám za úsvitu",
+  "original_file": "temple-at-dawn.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/zen_vlna/ol_bells_before_sunrise.ogg",
+  "title_cs": "Zvonky před svítáním",
+  "original_file": "bells-before-sunrise.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/zen_vlna/ol_teacup_morning_fog.ogg",
+  "title_cs": "Šálek čaje v ranní mlze",
+  "original_file": "teacup-morning-fog.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/zen_vlna/ol_moon_through_bamboo.ogg",
+  "title_cs": "Měsíc skrz bambus",
+  "original_file": "moon-through-bamboo.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/zen_vlna/ol_paper_lantern_rain.ogg",
+  "title_cs": "Déšť na papírových lampionech",
+  "original_file": "paper-lantern-rain.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/zen_vlna/ol_lanterns_in_slow_motion.ogg",
+  "title_cs": "Lampiony ve zpomaleném záběru",
+  "original_file": "lanterns-in-slow-motion.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/zen_vlna/ol_bamboo_shadow_waltz.ogg",
+  "title_cs": "Valčík bambusových stínů",
+  "original_file": "bamboo-shadow-waltz.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/zen_vlna/ol_misty_steam_quiet_dreams.ogg",
+  "title_cs": "Pára a tiché sny",
+  "original_file": "misty-steam-quiet-dreams.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/radio_majak/ol_harbor_before_words.ogg",
+  "title_cs": "Přístav, než padne slovo",
+  "original_file": "harbor-before-words.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/radio_majak/ol_tide_pools_at_twilight.ogg",
+  "title_cs": "Tůňky za soumraku",
+  "original_file": "tide-pools-at-twilight.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/radio_majak/ol_sea_glass_evening.ogg",
+  "title_cs": "Večer z mořského skla",
+  "original_file": "sea-glass-evening.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/radio_majak/ol_tide_stained_polaroids.ogg",
+  "title_cs": "Polaroidy od přílivu",
+  "original_file": "tide-stained-polaroids.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/horske_radio/ol_first_light_on_the_ridge.ogg",
+  "title_cs": "První světlo na hřebeni",
+  "original_file": "first-light-on-the-ridge.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/horske_radio/ol_misty_mountain_sunrise.ogg",
+  "title_cs": "Mlhavý východ slunce v horách",
+  "original_file": "misty-mountain-sunrise.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/horske_radio/ol_ghosts_on_the_hillside.ogg",
+  "title_cs": "Duchové na stráni",
+  "original_file": "ghosts-on-the-hillside.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/radio/horske_radio/ol_fieldnotes_at_dawn.ogg",
+  "title_cs": "Zápisky za úsvitu",
+  "original_file": "fieldnotes-at-dawn.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_cafe_da_tarde.ogg",
+  "title_cs": "Odpolední kafíčko",
+  "original_file": "cafe-da-tarde.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_vhs_heartbeat.ogg",
+  "title_cs": "Srdce na VHS",
+  "original_file": "vhs-heartbeat.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_pastelove_noci.ogg",
+  "title_cs": "Pastelové noci",
+  "original_file": "cassette-pastel-nights.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_rude_duny.ogg",
+  "title_cs": "Soumrak na rudé zemi",
+  "original_file": "dusk-on-red-earth.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_savana.ogg",
+  "title_cs": "Pomalá záře savany",
+  "original_file": "savanna-slow-glow.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_titulky.ogg",
+  "title_cs": "Tiché závěrečné titulky",
+  "original_file": "quiet-credits.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_mango.ogg",
+  "title_cs": "Půlnoční pára a mango",
+  "original_file": "midnight-steam-and-mango-skin.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_posledni_scena.ogg",
+  "title_cs": "Záře poslední scény",
+  "original_file": "end-scene-glow.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_sklep.ogg",
+  "title_cs": "Kazeta ze sklepa",
+  "original_file": "cassette-basement-bounce.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_saxofon_v_desti.ogg",
+  "title_cs": "Saxofon v dešti",
+  "original_file": "saxophone-in-the-rain.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_ulozeni_hry.ogg",
+  "title_cs": "Uložení hry",
+  "original_file": "pixel-quest-save-point.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/kazeta_hvezdy_v_pisku.ogg",
+  "title_cs": "Hvězdy v písku",
+  "original_file": "starlight-in-the-sand.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/deska_prach_na_jehle.ogg",
+  "title_cs": "Prach na jehle",
+  "original_file": "dust-on-the-needle.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/deska_svickova_hodina.ogg",
+  "title_cs": "Hodina při svíčkách",
+  "original_file": "candlelit-at-70-bpm.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ },
+ {
+  "file": "assets/music/deska_jantarovy_pokoj.ogg",
+  "title_cs": "Jantarový pokoj o půlnoci",
+  "original_file": "midnight-amber-room.mp3",
+  "source": "Open Lo-Fi",
+  "license": "CC0-1.0"
+ }
+]
